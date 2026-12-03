@@ -60,7 +60,10 @@ export type Session = {
 
 export type SessionLength = 15 | 25 | 50;
 
+export type Appearance = 'system' | 'light' | 'dark';
+
 export type Settings = {
+  appearance: Appearance;
   haptics: boolean;
   keepAwake: boolean;
   reminderEnabled: boolean;

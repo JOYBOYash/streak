@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import {
   DEADLINE_PRESETS,
@@ -14,6 +14,7 @@ import { DEADLINE_HOURS } from '@/lib/practice';
 import { useTheme } from '@/theme';
 import { radii } from '@/theme/tokens';
 import { AppText } from './AppText';
+import { PressableScale } from './PressableScale';
 
 export function DeadlinePicker({
   value,
@@ -100,24 +101,24 @@ function Chip({
 }) {
   const { colors } = useTheme();
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
       accessibilityLabel={label}
-      style={({ pressed }) => [
+      style={[
         styles.chip,
         {
           borderColor: selected ? colors.accent : colors.border,
           backgroundColor: selected ? colors.accentSoft : colors.panel,
         },
-        pressed && { backgroundColor: colors.tile },
       ]}
+      pressedStyle={{ backgroundColor: colors.tile }}
     >
-      <AppText variant={selected ? 'baseStrong' : 'base'} tone={selected ? 'white' : 'muted'}>
+      <AppText variant={selected ? 'baseStrong' : 'base'} tone={selected ? 'strong' : 'muted'}>
         {label}
       </AppText>
-    </Pressable>
+    </PressableScale>
   );
 }
 

@@ -1,10 +1,11 @@
-import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 import type { ReactNode } from 'react';
 
 import { useTheme } from '@/theme';
 import { radii } from '@/theme/tokens';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
+import { PressableScale } from './PressableScale';
 
 type ButtonProps = {
   label: string;
@@ -32,49 +33,52 @@ export function Button({
   const background =
     variant === 'primary' ? colors.accent : variant === 'danger' ? colors.danger : 'transparent';
   const borderColor = variant === 'secondary' ? colors.borderStrong : 'transparent';
-  const tone = 'white' as const;
+  const tone = variant === 'secondary' ? 'strong' : 'onAccent';
+  const labelTone = disabled ? 'muted' : tone;
 
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled }}
-      style={({ pressed }) => [
+      style={[
         styles.base,
         styles.pill,
         {
-          backgroundColor:
-            disabled && variant !== 'secondary' ? colors.tile : background,
+          backgroundColor: disabled && variant !== 'secondary' ? colors.tile : background,
           borderColor,
-          opacity: disabled ? 0.5 : 1,
         },
-        pressed &&
-          !disabled && {
-            backgroundColor:
-              variant === 'primary'
-                ? colors.accentHover
-                : variant === 'secondary'
-                  ? colors.tile
-                  : colors.danger,
-          },
-        style,
       ]}
+      pressedStyle={
+        !disabled && {
+          backgroundColor:
+            variant === 'primary'
+              ? colors.accentHover
+              : variant === 'secondary'
+                ? colors.tile
+                : colors.danger,
+        }
+      }
     >
       <View style={styles.left}>
         {icon}
-        <AppText variant="button" tone={tone}>
+        <AppText variant="button" tone={labelTone}>
           {label}
         </AppText>
       </View>
       {right ? (
-        <AppText variant="label" tone={variant === 'secondary' ? 'muted' : 'white'} style={styles.right}>
+        <AppText
+          variant="label"
+          tone={disabled ? 'muted' : variant === 'secondary' ? 'muted' : 'onAccent'}
+          style={styles.right}
+        >
           {right}
         </AppText>
       ) : null}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -87,28 +91,25 @@ export function TextButton({
 }: {
   label: string;
   onPress: () => void;
-  tone?: 'accent' | 'muted' | 'danger' | 'white';
+  tone?: 'accent' | 'muted' | 'danger' | 'strong';
   style?: ViewStyle;
   disabled?: boolean;
 }) {
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
-      style={({ pressed }) => [
-        styles.textButton,
-        pressed && !disabled && styles.pressed,
-        disabled && styles.disabled,
-        style,
-      ]}
+      style={[styles.textButton, style]}
+      pressedStyle={styles.pressed}
+      scaleTo={0.95}
     >
-      <AppText variant="link" tone={disabled ? 'faint' : tone}>
+      <AppText variant="link" tone={disabled ? 'muted' : tone}>
         {label}
       </AppText>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -124,30 +125,31 @@ export function IconButton({
   name: IconName;
   onPress: () => void;
   label: string;
-  tone?: 'muted' | 'text' | 'white' | 'danger';
+  tone?: 'muted' | 'text' | 'strong' | 'danger';
   size?: number;
   iconSize?: number;
   bordered?: boolean;
 }) {
   const { colors } = useTheme();
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [
+      style={[
         styles.iconButton,
         {
           width: size,
           height: size,
           borderWidth: bordered ? 1 : 0,
           borderColor: colors.border,
-          backgroundColor: pressed ? colors.tile : 'transparent',
         },
       ]}
+      pressedStyle={{ backgroundColor: colors.tile }}
+      scaleTo={0.92}
     >
       <Icon name={name} size={iconSize} color={colors[tone]} />
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -180,9 +182,6 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.7,
-  },
-  disabled: {
-    opacity: 0.45,
   },
   iconButton: {
     alignItems: 'center',

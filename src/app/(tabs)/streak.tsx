@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button, TextButton } from '@/components/Button';
 import { DeadlineLabel } from '@/components/DeadlineLabel';
 import { Icon } from '@/components/Icon';
+import { PressableScale } from '@/components/PressableScale';
 import { ProgressLine } from '@/components/ProgressLine';
 import { Screen } from '@/components/Screen';
-import { Wordmark } from '@/components/Wordmark';
 import { formatShortDate, formatWeekRange } from '@/lib/date';
 import { formatWeekTotal } from '@/lib/format';
 import { useHaptics } from '@/lib/haptics';
@@ -60,10 +60,6 @@ export default function StreakScreen() {
 
   return (
     <Screen bottomPadding={28}>
-      <View style={styles.topRow}>
-        <Wordmark size={20} />
-      </View>
-
       <AppText variant="pageTitle" style={styles.pageTitle}>
         Streak
       </AppText>
@@ -122,7 +118,7 @@ export default function StreakScreen() {
             const future = todayIndex >= 0 && dayIndex > todayIndex;
             return (
               <View key={day.ms} style={styles.day}>
-                <AppText variant="base" tone={day.isToday ? 'white' : 'faint'}>
+                <AppText variant="base" tone={day.isToday ? 'strong' : 'faint'}>
                   {day.initial}
                 </AppText>
                 <View
@@ -245,19 +241,19 @@ export default function StreakScreen() {
           </View>
           <View style={[styles.completedList, { borderColor: colors.border }]}>
             {completed.slice(0, 4).map((chain, index) => (
-              <Pressable
+              <PressableScale
                 key={chain.id}
                 onPress={() => openChain(chain)}
                 accessibilityRole="button"
                 accessibilityLabel={chain.title}
-                style={({ pressed }) => [
+                style={[
                   styles.completedRow,
                   index > 0 && {
                     borderTopWidth: StyleSheet.hairlineWidth,
                     borderTopColor: colors.border,
                   },
-                  pressed && styles.pressed,
                 ]}
+                pressedStyle={styles.pressed}
               >
                 <View style={[styles.doneBadge, { backgroundColor: colors.accentSoft }]}>
                   <Icon name="check" size={12} color={colors.accent} strokeWidth={2} />
@@ -273,7 +269,7 @@ export default function StreakScreen() {
                 <AppText variant="base" tone="faint">
                   {chain.completedAt ? formatShortDate(chain.completedAt) : ''}
                 </AppText>
-              </Pressable>
+              </PressableScale>
             ))}
           </View>
         </>
@@ -294,18 +290,19 @@ function ChainCard({
   const { colors } = useTheme();
 
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`Open ${chain.title}`}
-      style={({ pressed }) => [
+      style={[
         styles.chainCard,
         {
           backgroundColor: active ? colors.selected : colors.node,
           borderColor: active ? colors.accent : colors.border,
         },
-        pressed && styles.pressed,
       ]}
+      pressedStyle={styles.pressed}
+      scaleTo={0.985}
     >
       <View style={styles.chainTop}>
         <AppText variant="base" tone={active ? 'accent' : 'faint'}>
@@ -323,20 +320,13 @@ function ChainCard({
       <AppText variant="base" tone="faint" style={styles.chainCaption}>
         {chainTasksDone(chain)} of {chain.tasks.length} steps done
       </AppText>
-    </Pressable>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 6,
-    minHeight: 28,
-  },
   pageTitle: {
-    marginTop: 26,
+    marginTop: 6,
   },
   subtitle: {
     marginTop: 3,

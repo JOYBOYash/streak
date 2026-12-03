@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
 import { useTheme } from '@/theme';
-import { fonts } from '@/theme/tokens';
+import { fonts, motion } from '@/theme/tokens';
 
 export default function TabsLayout() {
   const { colors } = useTheme();
@@ -15,7 +15,13 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarHideOnKeyboard: true,
-        tabBarActiveTintColor: colors.white,
+        animation: 'fade',
+        transitionSpec: {
+          animation: 'timing',
+          config: { duration: motion.tab },
+        },
+        sceneStyle: { backgroundColor: colors.bg },
+        tabBarActiveTintColor: colors.strong,
         tabBarInactiveTintColor: colors.faint,
         tabBarLabelPosition: 'below-icon',
         tabBarLabelStyle: {

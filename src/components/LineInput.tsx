@@ -56,7 +56,7 @@ export function LineInput({
         variants[variant],
         multiline && styles.multiline,
         {
-          color: colors.white,
+          color: colors.strong,
           backgroundColor: colors.panel,
           borderColor: focused ? colors.accent : colors.border,
         },

@@ -2,11 +2,11 @@
   "expo": {
     "name": "Streak",
     "slug": "streak",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "scheme": "streak",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "backgroundColor": "#040709",
     "ios": {
       "supportsTablet": true,
@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "com.fallow.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#040709",

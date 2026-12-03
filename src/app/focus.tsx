@@ -3,7 +3,6 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BackHandler,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -17,6 +16,7 @@ import { ConfirmSheet } from '@/components/ConfirmSheet';
 import { DeadlineLabel } from '@/components/DeadlineLabel';
 import { FadeUp } from '@/components/FadeUp';
 import { Icon } from '@/components/Icon';
+import { PressableScale } from '@/components/PressableScale';
 import { ProgressLine } from '@/components/ProgressLine';
 import { Segmented } from '@/components/Segmented';
 import { formatTimer, plural } from '@/lib/format';
@@ -515,7 +515,7 @@ export default function FocusScreen() {
                 {SETUP_CHECKS.map((check, index) => {
                   const checked = checks[index];
                   return (
-                    <Pressable
+                    <PressableScale
                       key={check}
                       onPress={() => {
                         setChecks((current) =>
@@ -528,14 +528,14 @@ export default function FocusScreen() {
                       accessibilityRole="checkbox"
                       accessibilityState={{ checked }}
                       accessibilityLabel={check}
-                      style={({ pressed }) => [
+                      style={[
                         styles.checkRow,
                         index > 0 && {
                           borderTopWidth: StyleSheet.hairlineWidth,
                           borderTopColor: colors.border,
                         },
-                        pressed && styles.pressed,
                       ]}
+                      pressedStyle={styles.pressed}
                     >
                       <View
                         style={[
@@ -547,13 +547,13 @@ export default function FocusScreen() {
                         ]}
                       >
                         {checked ? (
-                          <Icon name="check" size={11} color={colors.white} strokeWidth={2} />
+                          <Icon name="check" size={11} color={colors.onAccent} strokeWidth={2} />
                         ) : null}
                       </View>
                       <AppText variant="base" tone={checked ? 'faint' : 'text'}>
                         {check}
                       </AppText>
-                    </Pressable>
+                    </PressableScale>
                   );
                 })}
               </View>
@@ -616,7 +616,7 @@ export default function FocusScreen() {
           </AppText>
 
           {target.kind === 'quick' && nextQuickStep ? (
-            <Pressable
+            <PressableScale
               onPress={() => {
                 if (!quickNow) return;
                 actions.toggleStep(quickNow.id, nextQuickStep.id);
@@ -624,7 +624,8 @@ export default function FocusScreen() {
               }}
               accessibilityRole="button"
               accessibilityLabel={`Mark step done: ${nextQuickStep.title}`}
-              style={({ pressed }) => [styles.nextStep, pressed && styles.pressed]}
+              style={styles.nextStep}
+              pressedStyle={styles.pressed}
             >
               <View style={[styles.nextCircle, { borderColor: colors.accent }]} />
               <View style={styles.nextText}>
@@ -635,27 +636,25 @@ export default function FocusScreen() {
                   {nextQuickStep.title}
                 </AppText>
               </View>
-            </Pressable>
+            </PressableScale>
           ) : null}
         </View>
 
         <View style={styles.controls}>
-          <Pressable
+          <PressableScale
             onPress={togglePause}
             accessibilityRole="button"
             accessibilityLabel={runState === 'running' ? 'Pause session' : 'Resume session'}
-            style={({ pressed }) => [
-              styles.pauseButton,
-              { borderColor: colors.borderStrong },
-              pressed && styles.pressed,
-            ]}
+            style={[styles.pauseButton, { borderColor: colors.borderStrong }]}
+            pressedStyle={styles.pressed}
+            scaleTo={0.94}
           >
             <Icon
               name={runState === 'running' ? 'pause' : 'play'}
               size={24}
-              color={colors.white}
+              color={colors.strong}
             />
-          </Pressable>
+          </PressableScale>
           <TextButton label="End session" tone="muted" onPress={() => setEndOpen(true)} />
         </View>
       </>
@@ -916,22 +915,37 @@ export default function FocusScreen() {
     );
   }
 
+  const viewKey =
+    phase === 'review' && outcome
+      ? 'review'
+      : !target
+        ? 'missing'
+        : phase === 'prepare'
+          ? 'prepare'
+          : gateOpen
+            ? 'gate'
+            : breakOpen
+              ? 'break'
+              : 'session';
+
   return (
     <SafeAreaView
       style={[styles.safe, { backgroundColor: colors.bg }]}
       edges={['top', 'left', 'right', 'bottom']}
     >
-      {phase === 'review' && outcome
-        ? renderReview()
-        : !target
-          ? renderMissing()
-          : phase === 'prepare'
-            ? renderPrepare()
-            : gateOpen
-              ? renderGate()
-              : breakOpen
-                ? renderBreak()
-                : renderSession()}
+      <FadeUp key={viewKey} style={styles.flex} distance={6}>
+        {phase === 'review' && outcome
+          ? renderReview()
+          : !target
+            ? renderMissing()
+            : phase === 'prepare'
+              ? renderPrepare()
+              : gateOpen
+                ? renderGate()
+                : breakOpen
+                  ? renderBreak()
+                  : renderSession()}
+      </FadeUp>
 
       <ConfirmSheet
         visible={endOpen}

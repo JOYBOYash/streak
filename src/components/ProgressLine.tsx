@@ -11,7 +11,7 @@ export function ProgressLine({
 }: {
   progress: number;
   height?: number;
-  tone?: 'accent' | 'white' | 'success' | 'danger';
+  tone?: 'accent' | 'strong' | 'success' | 'danger';
   trackTone?: Extract<keyof AppColors, 'tile' | 'panel' | 'border'>;
 }) {
   const { colors } = useTheme();

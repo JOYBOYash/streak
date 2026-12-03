@@ -3,7 +3,6 @@ import { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -17,6 +16,7 @@ import { Button, IconButton, TextButton } from '@/components/Button';
 import { DeadlinePicker } from '@/components/DeadlinePicker';
 import { Icon } from '@/components/Icon';
 import { LineInput } from '@/components/LineInput';
+import { PressableScale } from '@/components/PressableScale';
 import { formatDeadlineQuiet } from '@/lib/deadline';
 import { useHaptics } from '@/lib/haptics';
 import { newId } from '@/lib/ids';
@@ -217,18 +217,18 @@ export default function ChainEditorScreen() {
               style={styles.titleInput}
             />
 
-            <Pressable
+            <PressableScale
               onPress={() => {
                 haptics.select();
                 setDeadlineTarget('chain');
               }}
               accessibilityRole="button"
               accessibilityLabel="Chain deadline"
-              style={({ pressed }) => [
+              style={[
                 styles.deadlineRow,
                 { backgroundColor: colors.node, borderColor: colors.border },
-                pressed && styles.pressed,
               ]}
+              pressedStyle={styles.pressed}
             >
               <Icon name="calendar" size={18} color={colors.faint} />
               <View style={styles.deadlineText}>
@@ -238,7 +238,7 @@ export default function ChainEditorScreen() {
                 </AppText>
               </View>
               <Icon name="chevronRight" size={16} color={colors.faint} />
-            </Pressable>
+            </PressableScale>
 
             <View style={styles.stepsHead}>
               <AppText variant="section">Steps</AppText>
@@ -290,33 +290,37 @@ export default function ChainEditorScreen() {
                     multiline
                     maxLength={120}
                     accessibilityLabel={`Step ${index + 1}`}
-                    style={[styles.stepInput, { color: step.done ? colors.dim : colors.white }]}
+                    style={[styles.stepInput, { color: step.done ? colors.dim : colors.strong }]}
                   />
-                  <Pressable
+                  <PressableScale
                     onPress={() => removeStep(step.key)}
                     accessibilityRole="button"
                     accessibilityLabel={`Remove ${step.title || `step ${index + 1}`}`}
-                    style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
+                    style={styles.remove}
+                    pressedStyle={styles.pressed}
+                    scaleTo={0.88}
                   >
                     <Icon name="close" size={14} color={colors.faint} />
-                  </Pressable>
+                  </PressableScale>
                 </View>
 
                 <View style={styles.stepBottom}>
-                  <Pressable
+                  <PressableScale
                     onPress={() => {
                       haptics.select();
                       setDeadlineTarget(step.key);
                     }}
                     accessibilityRole="button"
                     accessibilityLabel={`Deadline for ${step.title || `step ${index + 1}`}`}
-                    style={({ pressed }) => [styles.stepDeadline, pressed && styles.pressed]}
+                    style={styles.stepDeadline}
+                    pressedStyle={styles.pressed}
+                    scaleTo={0.96}
                   >
                     <Icon name="clock" size={14} color={colors.faint} />
                     <AppText variant="base" tone="faint">
                       {step.deadline ? formatDeadlineQuiet(step.deadline) : 'Add deadline'}
                     </AppText>
-                  </Pressable>
+                  </PressableScale>
 
                   <View style={styles.moveRow}>
                     {index > 0 ? (
@@ -362,7 +366,7 @@ export default function ChainEditorScreen() {
                 returnKeyType="done"
                 onSubmitEditing={addStep}
                 maxLength={120}
-                style={[styles.addInput, { color: colors.white }]}
+                style={[styles.addInput, { color: colors.strong }]}
                 accessibilityLabel="New step"
               />
               {draft.trim().length > 0 ? (

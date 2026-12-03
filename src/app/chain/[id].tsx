@@ -143,7 +143,7 @@ export default function ChainScreen() {
                       ]}
                     >
                       {task.done ? (
-                        <Icon name="check" size={11} color={colors.white} strokeWidth={2} />
+                        <Icon name="check" size={11} color={colors.onAccent} strokeWidth={2} />
                       ) : (
                         <AppText variant="base" tone={isNext ? 'accent' : 'faint'}>
                           {index + 1}
@@ -154,7 +154,7 @@ export default function ChainScreen() {
                     <View style={styles.stepText}>
                       <AppText
                         variant={isNext ? 'bodyStrong' : 'base'}
-                        tone={task.done ? 'faint' : isNext ? 'white' : 'text'}
+                        tone={task.done ? 'faint' : isNext ? 'strong' : 'text'}
                         numberOfLines={3}
                       >
                         {task.title}

@@ -1,15 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button, TextButton } from '@/components/Button';
 import { DeadlineLabel } from '@/components/DeadlineLabel';
 import { Icon } from '@/components/Icon';
+import { PressableScale } from '@/components/PressableScale';
 import { ProgressLine } from '@/components/ProgressLine';
 import { Screen } from '@/components/Screen';
 import { TaskPickerSheet } from '@/components/TaskPickerSheet';
-import { Wordmark } from '@/components/Wordmark';
 import { formatHeaderDate, formatTimestampTime } from '@/lib/date';
 import { useHaptics } from '@/lib/haptics';
 import {
@@ -58,10 +58,6 @@ export default function TodayScreen() {
   return (
     <>
       <Screen bottomPadding={28}>
-        <View style={styles.topRow}>
-          <Wordmark size={20} />
-        </View>
-
         <AppText variant="pageTitle" style={styles.pageTitle}>
           Today
         </AppText>
@@ -79,7 +75,7 @@ export default function TodayScreen() {
               </AppText>
             </View>
             <View style={styles.goalRight}>
-              <AppText variant="baseStrong" tone={goal.met ? 'success' : 'white'}>
+              <AppText variant="baseStrong" tone={goal.met ? 'success' : 'strong'}>
                 {goal.met ? 'Goal met' : `${goal.minutes} of ${goal.goalMinutes} min`}
               </AppText>
               <AppText variant="base" tone="faint" style={styles.goalHint}>
@@ -160,7 +156,7 @@ export default function TodayScreen() {
             {quick.steps.length > 0 ? (
               <View style={[styles.steps, { borderColor: colors.border }]}>
                 {quick.steps.slice(0, 3).map((item, index) => (
-                  <Pressable
+                  <PressableScale
                     key={item.id}
                     onPress={() => {
                       actions.toggleStep(quick.id, item.id);
@@ -169,14 +165,14 @@ export default function TodayScreen() {
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: item.done }}
                     accessibilityLabel={item.title}
-                    style={({ pressed }) => [
+                    style={[
                       styles.stepRow,
                       index > 0 && {
                         borderTopWidth: StyleSheet.hairlineWidth,
                         borderTopColor: colors.border,
                       },
-                      pressed && styles.pressed,
                     ]}
+                    pressedStyle={styles.pressed}
                   >
                     <View
                       style={[
@@ -188,7 +184,7 @@ export default function TodayScreen() {
                       ]}
                     >
                       {item.done ? (
-                        <Icon name="check" size={11} color={colors.white} strokeWidth={2} />
+                        <Icon name="check" size={11} color={colors.onAccent} strokeWidth={2} />
                       ) : null}
                     </View>
                     <AppText
@@ -199,7 +195,7 @@ export default function TodayScreen() {
                     >
                       {item.title}
                     </AppText>
-                  </Pressable>
+                  </PressableScale>
                 ))}
                 {quick.steps.length > 3 ? (
                   <AppText variant="base" tone="faint" style={styles.moreSteps}>
@@ -334,15 +330,8 @@ export default function TodayScreen() {
 }
 
 const styles = StyleSheet.create({
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 6,
-    minHeight: 28,
-  },
   pageTitle: {
-    marginTop: 26,
+    marginTop: 6,
   },
   date: {
     marginTop: 3,

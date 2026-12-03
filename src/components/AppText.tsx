@@ -25,7 +25,6 @@ const variants: Record<Variant, TextStyle> = {
     fontSize: 27,
     lineHeight: 34,
     letterSpacing: -0.54,
-    color: '#ffffff',
   },
   stat: {
     fontFamily: fonts.medium,
@@ -33,21 +32,18 @@ const variants: Record<Variant, TextStyle> = {
     lineHeight: 28,
     letterSpacing: -0.33,
     fontVariant: ['tabular-nums'],
-    color: '#ffffff',
   },
   dialogTitle: {
     fontFamily: fonts.medium,
     fontSize: 19,
     lineHeight: 25,
     letterSpacing: -0.29,
-    color: '#ffffff',
   },
   section: {
     fontFamily: fonts.medium,
     fontSize: 17,
     lineHeight: 23,
     letterSpacing: -0.17,
-    color: '#ffffff',
   },
   body: {
     fontFamily: fonts.regular,
@@ -60,14 +56,12 @@ const variants: Record<Variant, TextStyle> = {
     fontSize: 15.5,
     lineHeight: 25,
     letterSpacing: -0.05,
-    color: '#ffffff',
   },
   cardTitle: {
     fontFamily: fonts.medium,
     fontSize: 15,
     lineHeight: 21,
     letterSpacing: -0.1,
-    color: '#ffffff',
   },
   base: {
     fontFamily: fonts.regular,
@@ -80,7 +74,6 @@ const variants: Record<Variant, TextStyle> = {
     fontSize: 14,
     lineHeight: 21,
     letterSpacing: 0,
-    color: '#ffffff',
   },
   label: {
     fontFamily: fonts.regular,
@@ -93,7 +86,6 @@ const variants: Record<Variant, TextStyle> = {
     fontSize: 14,
     lineHeight: 20,
     letterSpacing: 0,
-    color: '#ffffff',
   },
   link: {
     fontFamily: fonts.medium,
@@ -107,20 +99,18 @@ const variants: Record<Variant, TextStyle> = {
     lineHeight: 70,
     letterSpacing: -2.2,
     fontVariant: ['tabular-nums'],
-    color: '#ffffff',
   },
   brand: {
     fontFamily: fonts.medium,
     fontSize: 20,
     lineHeight: 24,
     letterSpacing: -0.4,
-    color: '#ffffff',
   },
 };
 
 type Tone = Extract<
   keyof AppColors,
-  'text' | 'muted' | 'dim' | 'faint' | 'white' | 'accent' | 'danger' | 'success'
+  'text' | 'muted' | 'dim' | 'faint' | 'strong' | 'onAccent' | 'accent' | 'danger' | 'success'
 >;
 
 type AppTextProps = TextProps & {

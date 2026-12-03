@@ -13,6 +13,7 @@ import {
 import { newId } from '@/lib/ids';
 import { activeTasks } from '@/lib/selectors';
 import type {
+  Appearance,
   Chain,
   ChainInput,
   ChainTask,
@@ -28,6 +29,7 @@ const STORAGE_KEY = 'streak.practice.v2';
 const LEGACY_KEY = 'fallow.practice.v1';
 
 const initialSettings: Settings = {
+  appearance: 'system',
   haptics: true,
   keepAwake: true,
   reminderEnabled: false,
@@ -204,7 +206,11 @@ function normalizeSettings(value: unknown): Settings {
         ? 50
         : 25;
 
+  const appearance: Appearance =
+    value.appearance === 'light' || value.appearance === 'dark' ? value.appearance : 'system';
+
   return {
+    appearance,
     haptics: readBoolean(value.haptics, true),
     keepAwake: readBoolean(value.keepAwake, true),
     reminderEnabled: readBoolean(value.reminderEnabled, false),

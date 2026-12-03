@@ -9,10 +9,11 @@ export type AppColors = {
   node: string;
   tile: string;
   text: string;
+  strong: string;
   muted: string;
   dim: string;
   faint: string;
-  white: string;
+  onAccent: string;
   accent: string;
   accentHover: string;
   accentSoft: string;
@@ -27,16 +28,19 @@ export type AppColors = {
   tabBar: string;
 };
 
-export const colors: AppColors = {
+export type AppScheme = 'light' | 'dark';
+
+export const darkColors: AppColors = {
   bg: '#040709',
   panel: '#0b0e10',
   node: '#111111',
   tile: '#1a1e22',
   text: '#c7cbce',
+  strong: '#ffffff',
   muted: '#9ba0a4',
   dim: '#8a9196',
   faint: '#6e747a',
-  white: '#ffffff',
+  onAccent: '#ffffff',
   accent: '#5f7883',
   accentHover: '#6e8a96',
   accentSoft: 'rgba(95, 120, 131, 0.20)',
@@ -49,6 +53,31 @@ export const colors: AppColors = {
   selected: '#161c20',
   scrim: 'rgba(4, 7, 9, 0.74)',
   tabBar: '#0b0e10',
+};
+
+export const lightColors: AppColors = {
+  bg: '#f4f4f0',
+  panel: '#fbfbf8',
+  node: '#ffffff',
+  tile: '#ecece6',
+  text: '#2f3538',
+  strong: '#101416',
+  muted: '#5c6468',
+  dim: '#666e72',
+  faint: '#6f767a',
+  onAccent: '#ffffff',
+  accent: '#4f6a75',
+  accentHover: '#425b65',
+  accentSoft: 'rgba(79, 106, 117, 0.13)',
+  danger: '#d23b3b',
+  dangerSoft: 'rgba(210, 59, 59, 0.10)',
+  success: '#167a3c',
+  border: '#e4e4dd',
+  borderStrong: '#c9cbc3',
+  borderHover: '#b9bcb3',
+  selected: '#edf0f0',
+  scrim: 'rgba(17, 21, 23, 0.34)',
+  tabBar: '#fafaf7',
 };
 
 export const spacing = {
@@ -74,4 +103,5 @@ export const motion = {
   enter: 260,
   exit: 180,
   quick: 160,
+  tab: 180,
 } as const;

@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 import { radii } from '@/theme/tokens';
 import { AppText } from './AppText';
+import { PressableScale } from './PressableScale';
 
 type Option<T extends string | number> = {
   value: T;
@@ -29,30 +30,31 @@ export function Segmented<T extends string | number>({
       {options.map((option) => {
         const selected = option.value === value;
         return (
-          <Pressable
+          <PressableScale
             key={String(option.value)}
             onPress={() => onChange(option.value)}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             accessibilityLabel={option.label}
-            style={({ pressed }) => [
+            style={[
               styles.segment,
               compact && styles.compact,
               {
                 borderColor: selected ? colors.accent : colors.border,
                 backgroundColor: selected ? colors.accentSoft : colors.panel,
               },
-              pressed && { backgroundColor: colors.tile },
             ]}
+            pressedStyle={{ backgroundColor: colors.tile }}
+            scaleTo={0.97}
           >
             <AppText
               variant={selected ? 'baseStrong' : 'base'}
-              tone={selected ? 'white' : 'muted'}
+              tone={selected ? 'strong' : 'muted'}
               numberOfLines={1}
             >
               {option.label}
             </AppText>
-          </Pressable>
+          </PressableScale>
         );
       })}
     </View>

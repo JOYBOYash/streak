@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useHaptics } from '@/lib/haptics';
 import { plural } from '@/lib/format';
@@ -8,6 +8,7 @@ import type { Task } from '@/store/types';
 import { AppText } from './AppText';
 import { BottomSheet } from './BottomSheet';
 import { Icon } from './Icon';
+import { PressableScale } from './PressableScale';
 
 export function TaskPickerSheet({
   visible,
@@ -44,7 +45,7 @@ export function TaskPickerSheet({
           {tasks.map((task, index) => {
             const selected = task.id === selectedId;
             return (
-              <Pressable
+              <PressableScale
                 key={task.id}
                 onPress={() => {
                   haptics.select();
@@ -52,14 +53,14 @@ export function TaskPickerSheet({
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={task.title}
-                style={({ pressed }) => [
+                style={[
                   styles.row,
                   index > 0 && {
                     borderTopWidth: 1,
                     borderTopColor: colors.border,
                   },
-                  pressed && styles.pressed,
                 ]}
+                pressedStyle={styles.pressed}
               >
                 <View style={styles.rowText}>
                   <AppText variant="cardTitle" numberOfLines={2}>
@@ -81,32 +82,29 @@ export function TaskPickerSheet({
                   ]}
                 >
                   {selected ? (
-                    <Icon name="check" size={12} color={colors.white} strokeWidth={2} />
+                    <Icon name="check" size={12} color={colors.onAccent} strokeWidth={2} />
                   ) : null}
                 </View>
-              </Pressable>
+              </PressableScale>
             );
           })}
         </View>
       )}
-      <Pressable
+      <PressableScale
         onPress={() => {
           haptics.select();
           onAdd();
         }}
         accessibilityRole="button"
         accessibilityLabel="Add one thing"
-        style={({ pressed }) => [
-          styles.addRow,
-          { borderTopColor: colors.border },
-          pressed && styles.pressed,
-        ]}
+        style={[styles.addRow, { borderTopColor: colors.border }]}
+        pressedStyle={styles.pressed}
       >
         <View style={[styles.addCircle, { borderColor: colors.borderStrong }]}>
           <Icon name="plus" size={13} color={colors.muted} />
         </View>
         <AppText variant="baseStrong">Add one thing</AppText>
-      </Pressable>
+      </PressableScale>
     </BottomSheet>
   );
 }

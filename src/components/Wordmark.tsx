@@ -16,7 +16,7 @@ export function Wordmark({ size = 20 }: { size?: number }) {
           fontSize: size,
           lineHeight: size * 1.2,
           letterSpacing: -size * 0.02,
-          color: colors.white,
+          color: colors.strong,
           includeFontPadding: false,
         }}
       >

@@ -16,7 +16,7 @@ configureNotificationHandler();
 
 function RootNavigator() {
   const { state, hydrated } = useStore();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const [fontsLoaded, fontError] = useFonts({
     Geist_400Regular,
     Geist_500Medium,
@@ -36,7 +36,7 @@ function RootNavigator() {
 
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} animated />
       <Stack
         screenOptions={{
           headerShown: false,

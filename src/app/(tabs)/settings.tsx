@@ -1,15 +1,15 @@
 import Constants from 'expo-constants';
 import { useState, type ReactNode } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
 import { ConfirmSheet } from '@/components/ConfirmSheet';
 import { Icon } from '@/components/Icon';
+import { PressableScale } from '@/components/PressableScale';
 import { Screen } from '@/components/Screen';
 import { Segmented } from '@/components/Segmented';
 import { SoftSwitch } from '@/components/SoftSwitch';
-import { Wordmark } from '@/components/Wordmark';
 import { formatTimeOfDay } from '@/lib/date';
 import { useHaptics } from '@/lib/haptics';
 import {
@@ -25,8 +25,15 @@ import {
   SESSION_LENGTHS,
 } from '@/lib/practice';
 import { useStore } from '@/store';
+import type { Appearance } from '@/store/types';
 import { useTheme } from '@/theme';
 import { radii } from '@/theme/tokens';
+
+const APPEARANCE_OPTIONS: { value: Appearance; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
 
 export default function SettingsScreen() {
   const { state, actions } = useStore();
@@ -81,16 +88,37 @@ export default function SettingsScreen() {
   return (
     <>
       <Screen bottomPadding={28}>
-        <View style={styles.topRow}>
-          <Wordmark size={20} />
-        </View>
-
         <AppText variant="pageTitle" style={styles.pageTitle}>
           Settings
         </AppText>
         <AppText variant="base" tone="muted" style={styles.subtitle}>
           Make it fit your day.
         </AppText>
+
+        <View style={[styles.card, { backgroundColor: colors.node, borderColor: colors.border }]}>
+          <AppText variant="section">Appearance</AppText>
+          <AppText variant="base" tone="muted" style={styles.cardCopy}>
+            Follow the device, or hold one look.
+          </AppText>
+          <View style={styles.control}>
+            <Segmented
+              label="Appearance"
+              options={APPEARANCE_OPTIONS}
+              value={settings.appearance}
+              onChange={(value) => {
+                haptics.select();
+                actions.updateSettings({ appearance: value });
+              }}
+            />
+          </View>
+          <AppText variant="base" tone="faint" style={styles.caption}>
+            {settings.appearance === 'system'
+              ? 'Following your device.'
+              : settings.appearance === 'light'
+                ? 'Always light.'
+                : 'Always dark.'}
+          </AppText>
+        </View>
 
         <View style={[styles.card, { backgroundColor: colors.node, borderColor: colors.border }]}>
           <AppText variant="section">Daily goal</AppText>
@@ -241,7 +269,7 @@ export default function SettingsScreen() {
           const selected =
             time.hour === settings.reminderHour && time.minute === settings.reminderMinute;
           return (
-            <Pressable
+            <PressableScale
               key={`${time.hour}:${time.minute}`}
               onPress={() => {
                 void chooseTime(time.hour, time.minute);
@@ -249,20 +277,20 @@ export default function SettingsScreen() {
               accessibilityRole="button"
               accessibilityLabel={formatTimeOfDay(time.hour, time.minute)}
               accessibilityState={{ selected }}
-              style={({ pressed }) => [
+              style={[
                 styles.timeRow,
                 index > 0 && {
                   borderTopWidth: StyleSheet.hairlineWidth,
                   borderTopColor: colors.border,
                 },
-                pressed && styles.pressed,
               ]}
+              pressedStyle={styles.pressed}
             >
               <AppText variant="baseStrong">{formatTimeOfDay(time.hour, time.minute)}</AppText>
               {selected ? (
                 <Icon name="check" size={16} color={colors.accent} strokeWidth={2} />
               ) : null}
-            </Pressable>
+            </PressableScale>
           );
         })}
       </BottomSheet>
@@ -313,7 +341,7 @@ function Row({
       ]}
     >
       <View style={styles.rowText}>
-        <AppText variant="cardTitle" tone={titleTone === 'danger' ? 'danger' : 'white'}>
+        <AppText variant="cardTitle" tone={titleTone === 'danger' ? 'danger' : 'strong'}>
           {title}
         </AppText>
         {detail ? (
@@ -331,27 +359,21 @@ function Row({
   }
 
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={title}
-      style={({ pressed }) => [pressed && styles.pressed]}
+      pressedStyle={styles.pressed}
+      scaleTo={0.99}
     >
       {content}
-    </Pressable>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 6,
-    minHeight: 28,
-  },
   pageTitle: {
-    marginTop: 26,
+    marginTop: 6,
   },
   subtitle: {
     marginTop: 3,

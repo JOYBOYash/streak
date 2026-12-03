@@ -42,7 +42,7 @@ export function SoftSwitch({
           style={[
             styles.thumb,
             {
-              backgroundColor: value ? colors.white : colors.muted,
+              backgroundColor: value ? colors.onAccent : colors.muted,
               transform: [{ translateX }],
             },
           ]}

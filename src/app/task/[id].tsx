@@ -3,7 +3,6 @@ import { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -16,6 +15,7 @@ import { IconButton, TextButton } from '@/components/Button';
 import { ConfirmSheet } from '@/components/ConfirmSheet';
 import { Icon } from '@/components/Icon';
 import { LineInput } from '@/components/LineInput';
+import { PressableScale } from '@/components/PressableScale';
 import { useHaptics } from '@/lib/haptics';
 import { useStore } from '@/store';
 import { useTheme } from '@/theme';
@@ -181,7 +181,7 @@ export default function TaskEditorScreen() {
                 cursorColor={colors.accent}
                 returnKeyType="done"
                 onSubmitEditing={addDraft}
-                style={[styles.addInput, { color: colors.white }]}
+                style={[styles.addInput, { color: colors.strong }]}
                 accessibilityLabel="New step"
               />
               {draft.trim().length > 0 ? (
@@ -247,7 +247,7 @@ function StepRow({
         !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
       ]}
     >
-      <Pressable
+      <PressableScale
         onPress={onToggle}
         disabled={!onToggle}
         accessibilityRole="checkbox"
@@ -255,6 +255,7 @@ function StepRow({
         accessibilityLabel={title}
         hitSlop={8}
         style={styles.checkTarget}
+        scaleTo={0.9}
       >
         <View
           style={[
@@ -265,9 +266,9 @@ function StepRow({
             },
           ]}
         >
-          {done ? <Icon name="check" size={10} color={colors.white} strokeWidth={2} /> : null}
+          {done ? <Icon name="check" size={10} color={colors.onAccent} strokeWidth={2} /> : null}
         </View>
-      </Pressable>
+      </PressableScale>
 
       <AppText
         variant="base"
@@ -278,14 +279,16 @@ function StepRow({
         {title}
       </AppText>
 
-      <Pressable
+      <PressableScale
         onPress={onRemove}
         accessibilityRole="button"
         accessibilityLabel={`Remove ${title}`}
-        style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
+        style={styles.remove}
+        pressedStyle={styles.pressed}
+        scaleTo={0.88}
       >
         <Icon name="close" size={14} color={colors.faint} />
-      </Pressable>
+      </PressableScale>
     </View>
   );
 }

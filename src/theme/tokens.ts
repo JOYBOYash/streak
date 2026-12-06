@@ -1,6 +1,10 @@
 export const fonts = {
   regular: 'Geist_400Regular',
   medium: 'Geist_500Medium',
+  semibold: 'Geist_600SemiBold',
+  bold: 'Geist_700Bold',
+  serif: 'InstrumentSerif_400Regular',
+  serifItalic: 'InstrumentSerif_400Regular_Italic',
 } as const;
 
 export type AppColors = {
@@ -26,58 +30,67 @@ export type AppColors = {
   selected: string;
   scrim: string;
   tabBar: string;
+  ink: string;
+  inkHover: string;
+  onInk: string;
 };
 
 export type AppScheme = 'light' | 'dark';
 
 export const darkColors: AppColors = {
-  bg: '#040709',
-  panel: '#0b0e10',
-  node: '#111111',
-  tile: '#1a1e22',
-  text: '#c7cbce',
-  strong: '#ffffff',
-  muted: '#9ba0a4',
-  dim: '#8a9196',
-  faint: '#6e747a',
-  onAccent: '#ffffff',
-  accent: '#5f7883',
-  accentHover: '#6e8a96',
-  accentSoft: 'rgba(95, 120, 131, 0.20)',
-  danger: '#ef4444',
-  dangerSoft: 'rgba(239, 68, 68, 0.12)',
-  success: '#22c55e',
-  border: '#242424',
-  borderStrong: '#3a4043',
-  borderHover: '#3a4348',
-  selected: '#161c20',
-  scrim: 'rgba(4, 7, 9, 0.74)',
-  tabBar: '#0b0e10',
+  bg: '#121612',
+  panel: '#191f19',
+  node: '#1e251f',
+  tile: '#2a332b',
+  text: '#c7d2ca',
+  strong: '#f3f0e7',
+  muted: '#a4b1a8',
+  dim: '#94a299',
+  faint: '#7c8a81',
+  onAccent: '#0f1a14',
+  accent: '#6bc28c',
+  accentHover: '#83d3a1',
+  accentSoft: 'rgba(107, 194, 140, 0.14)',
+  danger: '#e07a6c',
+  dangerSoft: 'rgba(224, 122, 108, 0.14)',
+  success: '#6bc28c',
+  border: '#2f3a31',
+  borderStrong: '#445146',
+  borderHover: '#556456',
+  selected: '#253026',
+  scrim: 'rgba(5, 9, 6, 0.72)',
+  tabBar: '#171c17',
+  ink: '#efeade',
+  inkHover: '#dfd9cc',
+  onInk: '#15221b',
 };
 
 export const lightColors: AppColors = {
-  bg: '#f4f4f0',
-  panel: '#fbfbf8',
+  bg: '#f2efe8',
+  panel: '#f8f5ef',
   node: '#ffffff',
-  tile: '#ecece6',
-  text: '#2f3538',
-  strong: '#101416',
-  muted: '#5c6468',
-  dim: '#666e72',
-  faint: '#6f767a',
+  tile: '#e9e4da',
+  text: '#3e4b45',
+  strong: '#172620',
+  muted: '#596760',
+  dim: '#66746d',
+  faint: '#87938c',
   onAccent: '#ffffff',
-  accent: '#4f6a75',
-  accentHover: '#425b65',
-  accentSoft: 'rgba(79, 106, 117, 0.13)',
-  danger: '#d23b3b',
-  dangerSoft: 'rgba(210, 59, 59, 0.10)',
-  success: '#167a3c',
-  border: '#e4e4dd',
-  borderStrong: '#c9cbc3',
-  borderHover: '#b9bcb3',
-  selected: '#edf0f0',
-  scrim: 'rgba(17, 21, 23, 0.34)',
-  tabBar: '#fafaf7',
+  accent: '#2d7a52',
+  accentHover: '#256847',
+  accentSoft: '#e2f0e7',
+  danger: '#b5483b',
+  dangerSoft: '#f7e5e1',
+  success: '#2d7a52',
+  border: '#e6e0d5',
+  borderStrong: '#d2cbbe',
+  borderHover: '#beb6a6',
+  selected: '#eaf2ec',
+  scrim: 'rgba(23, 38, 32, 0.38)',
+  tabBar: '#fbf8f2',
+  ink: '#172620',
+  inkHover: '#24362e',
+  onInk: '#fbf8f2',
 };
 
 export const spacing = {
@@ -91,17 +104,18 @@ export const spacing = {
 } as const;
 
 export const radii = {
-  row: 7,
-  icon: 8,
-  input: 10,
-  card: 13,
-  dialog: 16,
+  row: 14,
+  icon: 12,
+  input: 16,
+  card: 24,
+  hero: 30,
+  dialog: 30,
   pill: 999,
 } as const;
 
 export const motion = {
-  enter: 260,
-  exit: 180,
+  enter: 280,
+  exit: 190,
   quick: 160,
   tab: 180,
 } as const;

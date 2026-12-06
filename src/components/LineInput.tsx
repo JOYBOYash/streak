@@ -13,10 +13,10 @@ type Variant = 'title' | 'body';
 
 const variants: Record<Variant, TextStyle> = {
   title: {
-    fontFamily: fonts.medium,
+    fontFamily: fonts.serif,
     fontSize: 27,
-    lineHeight: 34,
-    letterSpacing: -0.54,
+    lineHeight: 32,
+    letterSpacing: -0.3,
   },
   body: {
     fontFamily: fonts.regular,
@@ -57,7 +57,7 @@ export function LineInput({
         multiline && styles.multiline,
         {
           color: colors.strong,
-          backgroundColor: colors.panel,
+          backgroundColor: colors.node,
           borderColor: focused ? colors.accent : colors.border,
         },
         style,
@@ -72,12 +72,12 @@ const styles = StyleSheet.create({
     borderRadius: radii.input,
     outlineStyle: 'solid',
     outlineWidth: 0,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     includeFontPadding: false,
   },
   multiline: {
     textAlignVertical: 'top',
-    minHeight: 96,
+    minHeight: 108,
   },
 });

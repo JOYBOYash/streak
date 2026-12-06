@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import {
   Animated,
+  Platform,
   Pressable,
   type PressableProps,
   type StyleProp,
@@ -36,7 +37,7 @@ export function PressableScale({
     if (reduced) return;
     Animated.spring(progress, {
       toValue,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
       stiffness: toValue === 1 ? 500 : 320,
       damping: toValue === 1 ? 32 : 24,
       mass: 0.6,

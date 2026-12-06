@@ -23,10 +23,14 @@ export function Segmented<T extends string | number>({
   label?: string;
   compact?: boolean;
 }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
 
   return (
-    <View accessibilityRole="tablist" accessibilityLabel={label} style={styles.row}>
+    <View
+      accessibilityRole="tablist"
+      accessibilityLabel={label}
+      style={[styles.row, { backgroundColor: colors.tile }]}
+    >
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -39,12 +43,16 @@ export function Segmented<T extends string | number>({
             style={[
               styles.segment,
               compact && styles.compact,
-              {
-                borderColor: selected ? colors.accent : colors.border,
-                backgroundColor: selected ? colors.accentSoft : colors.panel,
+              selected && {
+                backgroundColor: colors.node,
+                shadowColor: scheme === 'dark' ? '#000000' : '#4a463c',
+                shadowOpacity: scheme === 'dark' ? 0.24 : 0.1,
+                shadowRadius: 8,
+                shadowOffset: { width: 0, height: 3 },
+                elevation: 2,
               },
             ]}
-            pressedStyle={{ backgroundColor: colors.tile }}
+            pressedStyle={{ opacity: 0.75 }}
             scaleTo={0.97}
           >
             <AppText
@@ -64,18 +72,19 @@ export function Segmented<T extends string | number>({
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    gap: 8,
+    borderRadius: radii.pill,
+    padding: 4,
+    gap: 2,
   },
   segment: {
     flex: 1,
-    minHeight: 44,
-    borderRadius: radii.input,
-    borderWidth: 1,
+    minHeight: 42,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 6,
   },
   compact: {
-    minHeight: 40,
+    minHeight: 38,
   },
 });

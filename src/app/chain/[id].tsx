@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { Button, IconButton, TextButton } from '@/components/Button';
+import { Card } from '@/components/Card';
 import { ConfirmSheet } from '@/components/ConfirmSheet';
 import { DeadlineLabel } from '@/components/DeadlineLabel';
 import { Icon } from '@/components/Icon';
@@ -14,7 +15,6 @@ import { useHaptics } from '@/lib/haptics';
 import { chainProgress, chainTasksDone } from '@/lib/selectors';
 import { useStore } from '@/store';
 import { useTheme } from '@/theme';
-import { radii } from '@/theme/tokens';
 
 export default function ChainScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -61,6 +61,13 @@ export default function ChainScreen() {
 
   const status = completed ? 'Completed' : active ? 'Active chain' : 'Waiting';
   const statusTone = completed ? 'success' : active ? 'accent' : 'faint';
+  const note = completed
+    ? 'All steps cleared. Pick the next chain when you are ready.'
+    : active
+      ? 'One step shows at a time. Begin when you are ready.'
+      : anotherActive
+        ? 'Another chain is active. This one waits its turn.'
+        : 'Ready when you are. Starting it makes this the active chain.';
 
   return (
     <>
@@ -82,39 +89,88 @@ export default function ChainScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.inner}>
-            <AppText variant="base" tone={statusTone}>
-              {status}
-            </AppText>
-            <AppText variant="pageTitle" style={styles.title}>
-              {chain.title}
-            </AppText>
-            <DeadlineLabel deadline={chain.deadline} prefix="Due" style={styles.deadline} />
+            <Card style={[styles.hero, active && { borderColor: colors.accent }]}>
+              <View style={styles.heroTop}>
+                <View style={styles.statusRow}>
+                  <View
+                    style={[
+                      styles.statusDot,
+                      {
+                        backgroundColor: completed
+                          ? colors.success
+                          : active
+                            ? colors.accent
+                            : colors.borderStrong,
+                      },
+                    ]}
+                  />
+                  <AppText variant="eyebrow" tone={statusTone}>
+                    {status.toUpperCase()}
+                  </AppText>
+                </View>
+                <DeadlineLabel deadline={chain.deadline} />
+              </View>
 
-            <View style={styles.progress}>
-              <ProgressLine progress={chainProgress(chain)} height={3} />
-            </View>
-            <View style={styles.progressRow}>
-              <AppText variant="base" tone="faint">
-                {done} of {chain.tasks.length} steps done
+              <AppText variant="taskTitle" style={styles.title}>
+                {chain.title}
               </AppText>
-              {completed && chain.completedAt ? (
+
+              <View style={styles.progress}>
+                <ProgressLine
+                  progress={chainProgress(chain)}
+                  height={4}
+                  tone={completed ? 'success' : 'accent'}
+                />
+              </View>
+              <View style={styles.progressRow}>
                 <AppText variant="base" tone="faint">
-                  {formatShortDate(chain.completedAt)}
+                  {done} of {chain.tasks.length} steps done
                 </AppText>
+                {completed && chain.completedAt ? (
+                  <AppText variant="base" tone="faint">
+                    {formatShortDate(chain.completedAt)}
+                  </AppText>
+                ) : (
+                  <AppText variant="baseStrong" tone={active ? 'accent' : 'faint'}>
+                    {active ? 'In progress' : 'Ready'}
+                  </AppText>
+                )}
+              </View>
+
+              <AppText variant="body" tone="muted" style={styles.note}>
+                {note}
+              </AppText>
+
+              {!completed && next ? (
+                <>
+                  <View style={[styles.nextBlock, { borderTopColor: colors.border }]}>
+                    <AppText variant="eyebrow" tone="faint">
+                      NEXT STEP
+                    </AppText>
+                    <AppText variant="taskTitleSmall" style={styles.nextTitle}>
+                      {next.title}
+                    </AppText>
+                    <DeadlineLabel deadline={next.deadline} style={styles.nextDeadline} />
+                  </View>
+
+                  <Button
+                    label={active ? 'Focus next step' : 'Start chain'}
+                    onPress={start}
+                    right={`${state.settings.lastDuration} min`}
+                    style={styles.primary}
+                  />
+                </>
               ) : null}
+            </Card>
+
+            <View style={styles.sectionHead}>
+              <AppText variant="section">Steps</AppText>
+              <AppText variant="base" tone="faint">
+                {chain.tasks.length}
+              </AppText>
             </View>
 
-            <AppText variant="base" tone="muted" style={styles.note}>
-              {completed
-                ? 'All steps cleared. Pick the next chain when you are ready.'
-                : active
-                  ? 'One step shows at a time.'
-                  : anotherActive
-                    ? 'Another chain is active. This one waits.'
-                    : 'Ready when you are.'}
-            </AppText>
-
-            <View style={[styles.stepList, { borderColor: colors.border }]}>
+            <Card padded={false}>
               {chain.tasks.map((task, index) => {
                 const isNext = !completed && next?.id === task.id;
                 return (
@@ -163,26 +219,21 @@ export default function ChainScreen() {
                     </View>
 
                     {isNext ? (
-                      <AppText variant="base" tone="accent">
-                        Next
+                      <AppText variant="eyebrow" tone="accent">
+                        NEXT
+                      </AppText>
+                    ) : task.done ? (
+                      <AppText variant="base" tone="faint">
+                        Done
                       </AppText>
                     ) : null}
                   </View>
                 );
               })}
-            </View>
+            </Card>
 
-            {!completed && next ? (
-              <Button
-                label={active ? 'Focus next step' : 'Start chain'}
-                onPress={start}
-                right={`${state.settings.lastDuration} min`}
-                style={styles.primary}
-              />
-            ) : null}
-
-            {!completed && next ? (
-              <View style={styles.actions}>
+            <View style={styles.actions}>
+              {!completed && next ? (
                 <TextButton
                   label="Mark step done"
                   tone="muted"
@@ -191,30 +242,22 @@ export default function ChainScreen() {
                     setManualOpen(true);
                   }}
                 />
-                <TextButton
-                  label="Edit chain"
-                  onPress={() => router.push(`/chain/edit?id=${chain.id}`)}
-                />
-                {active ? (
-                  <TextButton
-                    label="Pause chain"
-                    tone="muted"
-                    onPress={() => {
-                      actions.setActiveChain(null);
-                      haptics.select();
-                    }}
-                  />
-                ) : null}
-              </View>
-            ) : null}
-
-            {completed ? (
+              ) : null}
               <TextButton
                 label="Edit chain"
                 onPress={() => router.push(`/chain/edit?id=${chain.id}`)}
-                style={styles.completedEdit}
               />
-            ) : null}
+              {active ? (
+                <TextButton
+                  label="Pause chain"
+                  tone="muted"
+                  onPress={() => {
+                    actions.setActiveChain(null);
+                    haptics.select();
+                  }}
+                />
+              ) : null}
+            </View>
 
             <TextButton
               label="Delete chain"
@@ -284,7 +327,7 @@ const styles = StyleSheet.create({
     width: 40,
   },
   scroll: {
-    paddingHorizontal: 22,
+    paddingHorizontal: 20,
     paddingBottom: 40,
   },
   inner: {
@@ -292,14 +335,32 @@ const styles = StyleSheet.create({
     maxWidth: 560,
     alignSelf: 'center',
   },
-  title: {
-    marginTop: 8,
+  hero: {
+    marginTop: 16,
+    padding: 22,
   },
-  deadline: {
-    marginTop: 10,
+  heroTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    minHeight: 24,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  title: {
+    marginTop: 14,
   },
   progress: {
-    marginTop: 20,
+    marginTop: 22,
   },
   progressRow: {
     flexDirection: 'row',
@@ -309,26 +370,44 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   note: {
-    marginTop: 18,
+    marginTop: 12,
+    maxWidth: 400,
   },
-  stepList: {
+  nextBlock: {
     marginTop: 20,
-    borderWidth: 1,
-    borderRadius: radii.card,
-    overflow: 'hidden',
+    paddingTop: 18,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  nextTitle: {
+    marginTop: 6,
+  },
+  nextDeadline: {
+    marginTop: 6,
+  },
+  primary: {
+    marginTop: 20,
+  },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginTop: 30,
+    marginBottom: 10,
+    minHeight: 32,
   },
   step: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    minHeight: 58,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
+    minHeight: 62,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
   },
   stepMark: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -340,19 +419,13 @@ const styles = StyleSheet.create({
   stepDeadline: {
     marginTop: 2,
   },
-  primary: {
-    marginTop: 22,
-  },
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 16,
-    marginTop: 10,
-  },
-  completedEdit: {
-    alignSelf: 'flex-start',
-    marginTop: 10,
+    gap: 18,
+    marginTop: 18,
+    paddingHorizontal: 2,
   },
   delete: {
     alignSelf: 'center',

@@ -1,4 +1,8 @@
-import { Geist_400Regular, Geist_500Medium } from '@expo-google-fonts/geist';
+import { Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold } from '@expo-google-fonts/geist';
+import {
+  InstrumentSerif_400Regular,
+  InstrumentSerif_400Regular_Italic,
+} from '@expo-google-fonts/instrument-serif';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -6,6 +10,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AppEffects } from '@/components/AppEffects';
 import { configureNotificationHandler } from '@/lib/notifications';
 import { StoreProvider, useStore } from '@/store';
 import { ThemeProvider, useTheme } from '@/theme';
@@ -20,6 +25,10 @@ function RootNavigator() {
   const [fontsLoaded, fontError] = useFonts({
     Geist_400Regular,
     Geist_500Medium,
+    Geist_600SemiBold,
+    Geist_700Bold,
+    InstrumentSerif_400Regular,
+    InstrumentSerif_400Regular_Italic,
   });
 
   const ready = hydrated && (fontsLoaded || fontError !== null);
@@ -71,8 +80,16 @@ function RootNavigator() {
               animation: 'slide_from_bottom',
             }}
           />
+          <Stack.Screen
+            name="how-it-works"
+            options={{
+              presentation: 'modal',
+              animation: 'slide_from_bottom',
+            }}
+          />
         </Stack.Protected>
       </Stack>
+      <AppEffects />
     </>
   );
 }

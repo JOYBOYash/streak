@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   Animated,
   Easing,
+  Platform,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -33,7 +34,7 @@ export function FadeUp({
       duration: motion.enter,
       delay,
       easing: Easing.bezier(0.2, 0.7, 0.3, 1),
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     }).start();
   }, [delay, progress, reduced]);
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 
 import { useReducedMotion } from '@/lib/motion';
 import { useTheme } from '@/theme';
@@ -25,7 +25,7 @@ export function BreathPacer({ size = 52 }: { size?: number }) {
         toValue: 1.1,
         duration: 4000,
         easing: Easing.inOut(Easing.sin),
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
       }).start(({ finished }) => {
         if (!finished || !mounted) return;
         setPhase('out');
@@ -33,7 +33,7 @@ export function BreathPacer({ size = 52 }: { size?: number }) {
           toValue: 0.84,
           duration: 6000,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== 'web',
         }).start(({ finished: outFinished }) => {
           if (outFinished && mounted) breatheIn();
         });

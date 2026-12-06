@@ -4,10 +4,18 @@ import { useTheme } from '@/theme';
 import { fonts, type AppColors } from '@/theme/tokens';
 
 type Variant =
+  | 'hero'
+  | 'heroSmall'
+  | 'display'
+  | 'displaySmall'
   | 'pageTitle'
+  | 'taskTitle'
+  | 'taskTitleSmall'
   | 'stat'
+  | 'streak'
   | 'dialogTitle'
   | 'section'
+  | 'eyebrow'
   | 'body'
   | 'bodyStrong'
   | 'cardTitle'
@@ -20,17 +28,60 @@ type Variant =
   | 'brand';
 
 const variants: Record<Variant, TextStyle> = {
+  hero: {
+    fontFamily: fonts.bold,
+    fontSize: 44,
+    lineHeight: 46,
+    letterSpacing: -1.8,
+  },
+  heroSmall: {
+    fontFamily: fonts.bold,
+    fontSize: 33,
+    lineHeight: 36,
+    letterSpacing: -1.1,
+  },
+  display: {
+    fontFamily: fonts.serif,
+    fontSize: 46,
+    lineHeight: 48,
+    letterSpacing: -0.9,
+  },
+  displaySmall: {
+    fontFamily: fonts.serif,
+    fontSize: 36,
+    lineHeight: 40,
+    letterSpacing: -0.5,
+  },
   pageTitle: {
-    fontFamily: fonts.medium,
-    fontSize: 27,
+    fontFamily: fonts.serif,
+    fontSize: 34,
+    lineHeight: 38,
+    letterSpacing: -0.5,
+  },
+  taskTitle: {
+    fontFamily: fonts.serif,
+    fontSize: 31,
     lineHeight: 34,
-    letterSpacing: -0.54,
+    letterSpacing: -0.4,
+  },
+  taskTitleSmall: {
+    fontFamily: fonts.serif,
+    fontSize: 23,
+    lineHeight: 27,
+    letterSpacing: -0.2,
   },
   stat: {
-    fontFamily: fonts.medium,
-    fontSize: 22,
-    lineHeight: 28,
-    letterSpacing: -0.33,
+    fontFamily: fonts.serif,
+    fontSize: 34,
+    lineHeight: 38,
+    letterSpacing: -0.5,
+    fontVariant: ['tabular-nums'],
+  },
+  streak: {
+    fontFamily: fonts.serif,
+    fontSize: 72,
+    lineHeight: 72,
+    letterSpacing: -2,
     fontVariant: ['tabular-nums'],
   },
   dialogTitle: {
@@ -44,6 +95,12 @@ const variants: Record<Variant, TextStyle> = {
     fontSize: 17,
     lineHeight: 23,
     letterSpacing: -0.17,
+  },
+  eyebrow: {
+    fontFamily: fonts.medium,
+    fontSize: 11.5,
+    lineHeight: 16,
+    letterSpacing: 1.6,
   },
   body: {
     fontFamily: fonts.regular,
@@ -83,9 +140,9 @@ const variants: Record<Variant, TextStyle> = {
   },
   button: {
     fontFamily: fonts.medium,
-    fontSize: 14,
-    lineHeight: 20,
-    letterSpacing: 0,
+    fontSize: 15,
+    lineHeight: 21,
+    letterSpacing: -0.1,
   },
   link: {
     fontFamily: fonts.medium,
@@ -110,8 +167,35 @@ const variants: Record<Variant, TextStyle> = {
 
 type Tone = Extract<
   keyof AppColors,
-  'text' | 'muted' | 'dim' | 'faint' | 'strong' | 'onAccent' | 'accent' | 'danger' | 'success'
+  | 'text'
+  | 'muted'
+  | 'dim'
+  | 'faint'
+  | 'strong'
+  | 'onAccent'
+  | 'onInk'
+  | 'accent'
+  | 'danger'
+  | 'success'
 >;
+
+const STRONG_BY_DEFAULT = new Set<Variant>([
+  'hero',
+  'heroSmall',
+  'display',
+  'displaySmall',
+  'pageTitle',
+  'taskTitle',
+  'taskTitleSmall',
+  'stat',
+  'streak',
+  'timer',
+  'dialogTitle',
+  'section',
+  'bodyStrong',
+  'cardTitle',
+  'brand',
+]);
 
 type AppTextProps = TextProps & {
   variant?: Variant;
@@ -120,18 +204,19 @@ type AppTextProps = TextProps & {
 
 export function AppText({
   variant = 'base',
-  tone = 'text',
+  tone,
   style,
   ...rest
 }: AppTextProps) {
   const { colors } = useTheme();
+  const resolvedTone = tone ?? (STRONG_BY_DEFAULT.has(variant) ? 'strong' : 'text');
   return (
     <Text
       {...rest}
       style={[
         { includeFontPadding: false },
         variants[variant],
-        { color: colors[tone] },
+        { color: colors[resolvedTone] },
         style,
       ]}
     />

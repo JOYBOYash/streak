@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { BreathPacer } from '@/components/BreathPacer';
 import { Button, IconButton, TextButton } from '@/components/Button';
+import { Card } from '@/components/Card';
 import { ConfirmSheet } from '@/components/ConfirmSheet';
 import { DeadlineLabel } from '@/components/DeadlineLabel';
 import { FadeUp } from '@/components/FadeUp';
@@ -39,7 +40,6 @@ import {
 import { useStore } from '@/store';
 import type { SessionLength } from '@/store/types';
 import { useTheme } from '@/theme';
-import { radii } from '@/theme/tokens';
 
 type Phase = 'prepare' | 'session' | 'review';
 type RunState = 'running' | 'paused';
@@ -439,6 +439,8 @@ export default function FocusScreen() {
   function renderPrepare() {
     if (!target) return null;
 
+    const checksDone = checks.filter(Boolean).length;
+
     return (
       <>
         <View style={styles.topBar}>
@@ -455,41 +457,56 @@ export default function FocusScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.inner}>
-            <AppText variant="base" tone="faint">
-              {target.kind === 'chain'
-                ? `Step ${target.stepIndex + 1} of ${target.stepCount}`
-                : 'One thing'}
-            </AppText>
-            <AppText variant="pageTitle" style={styles.prepareTitle}>
-              {target.title}
-            </AppText>
-            {target.chainTitle ? (
-              <AppText variant="base" tone="dim" style={styles.prepareChain}>
-                {target.chainTitle}
+            <Card style={styles.prepareCard}>
+              <View style={styles.prepareTop}>
+                <AppText variant="eyebrow" tone="accent">
+                  {target.kind === 'chain'
+                    ? `STEP ${target.stepIndex + 1} OF ${target.stepCount}`
+                    : 'ONE THING'}
+                </AppText>
+                <AppText variant="base" tone="faint">
+                  {duration} min
+                </AppText>
+              </View>
+              <AppText variant="taskTitle" style={styles.prepareTitle}>
+                {target.title}
               </AppText>
-            ) : null}
-            <DeadlineLabel
-              deadline={target.deadline ?? target.chainDeadline}
-              prefix={target.deadline ? 'Step due' : 'Chain due'}
-              style={styles.prepareDeadline}
-            />
+              {target.chainTitle ? (
+                <AppText variant="base" tone="dim" numberOfLines={1} style={styles.prepareChain}>
+                  {target.chainTitle}
+                </AppText>
+              ) : null}
+              <DeadlineLabel
+                deadline={target.deadline ?? target.chainDeadline}
+                prefix={target.deadline ? 'Step due' : 'Chain due'}
+                style={styles.prepareDeadline}
+              />
 
-            {target.kind === 'chain' ? (
-              <>
-                <View style={styles.prepareMeter}>
+              {target.kind === 'chain' ? (
+                <View style={styles.prepareMeterBlock}>
                   <ProgressLine
                     progress={target.stepCount === 0 ? 0 : target.stepsDone / target.stepCount}
-                    height={3}
+                    height={4}
                   />
+                  <View style={styles.prepareMeterRow}>
+                    <AppText variant="base" tone="faint">
+                      {target.stepsDone} of {target.stepCount} steps done
+                    </AppText>
+                    <AppText variant="base" tone="faint">
+                      {Math.round(
+                        (target.stepsDone / Math.max(1, target.stepCount)) * 100,
+                      )}
+                      %
+                    </AppText>
+                  </View>
                 </View>
-                <AppText variant="base" tone="faint" style={styles.prepareMeterCopy}>
-                  {target.stepsDone} of {target.stepCount} steps done
-                </AppText>
-              </>
-            ) : null}
+              ) : null}
+            </Card>
 
-            <View style={styles.section}>
-              <AppText variant="section">Session length</AppText>
+            <Card style={styles.sectionCard}>
+              <AppText variant="eyebrow" tone="faint">
+                SESSION LENGTH
+              </AppText>
               <View style={styles.segment}>
                 <Segmented
                   label="Session length"
@@ -507,57 +524,67 @@ export default function FocusScreen() {
               <AppText variant="base" tone="faint" style={styles.sectionCopy}>
                 {SESSION_CAPTIONS[duration]}
               </AppText>
-            </View>
+            </Card>
 
-            <View style={styles.section}>
-              <AppText variant="section">Clear the path</AppText>
-              <View style={[styles.checkList, { borderColor: colors.border }]}>
-                {SETUP_CHECKS.map((check, index) => {
-                  const checked = checks[index];
-                  return (
-                    <PressableScale
-                      key={check}
-                      onPress={() => {
-                        setChecks((current) =>
-                          current.map((value, itemIndex) =>
-                            itemIndex === index ? !value : value,
-                          ),
-                        );
-                        haptics.light();
-                      }}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked }}
-                      accessibilityLabel={check}
+            <Card padded={false} style={styles.checkCard}>
+              <View style={styles.checkHead}>
+                <View style={styles.checkHeadText}>
+                  <AppText variant="eyebrow" tone="faint">
+                    CLEAR THE PATH
+                  </AppText>
+                  <AppText variant="base" tone="faint" style={styles.checkHeadCopy}>
+                    Optional. A quiet start helps.
+                  </AppText>
+                </View>
+                <AppText variant="base" tone="faint">
+                  {checksDone} of {SETUP_CHECKS.length}
+                </AppText>
+              </View>
+              {SETUP_CHECKS.map((check, index) => {
+                const checked = checks[index];
+                return (
+                  <PressableScale
+                    key={check}
+                    onPress={() => {
+                      setChecks((current) =>
+                        current.map((value, itemIndex) =>
+                          itemIndex === index ? !value : value,
+                        ),
+                      );
+                      haptics.light();
+                    }}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked }}
+                    accessibilityLabel={check}
+                    style={[
+                      styles.checkRow,
+                      index > 0 && {
+                        borderTopWidth: StyleSheet.hairlineWidth,
+                        borderTopColor: colors.border,
+                      },
+                    ]}
+                    pressedStyle={styles.pressed}
+                  >
+                    <View
                       style={[
-                        styles.checkRow,
-                        index > 0 && {
-                          borderTopWidth: StyleSheet.hairlineWidth,
-                          borderTopColor: colors.border,
+                        styles.checkCircle,
+                        {
+                          borderColor: checked ? colors.accent : colors.borderStrong,
+                          backgroundColor: checked ? colors.accent : 'transparent',
                         },
                       ]}
-                      pressedStyle={styles.pressed}
                     >
-                      <View
-                        style={[
-                          styles.checkCircle,
-                          {
-                            borderColor: checked ? colors.accent : colors.borderStrong,
-                            backgroundColor: checked ? colors.accent : 'transparent',
-                          },
-                        ]}
-                      >
-                        {checked ? (
-                          <Icon name="check" size={11} color={colors.onAccent} strokeWidth={2} />
-                        ) : null}
-                      </View>
-                      <AppText variant="base" tone={checked ? 'faint' : 'text'}>
-                        {check}
-                      </AppText>
-                    </PressableScale>
-                  );
-                })}
-              </View>
-            </View>
+                      {checked ? (
+                        <Icon name="check" size={11} color={colors.onAccent} strokeWidth={2} />
+                      ) : null}
+                    </View>
+                    <AppText variant="base" tone={checked ? 'faint' : 'text'}>
+                      {check}
+                    </AppText>
+                  </PressableScale>
+                );
+              })}
+            </Card>
 
             <View style={styles.breath}>
               <BreathPacer size={44} />
@@ -808,12 +835,7 @@ export default function FocusScreen() {
               </AppText>
 
               {outcome.celebration === 'step' ? (
-                <View
-                  style={[
-                    styles.reviewCard,
-                    { backgroundColor: colors.node, borderColor: colors.border },
-                  ]}
-                >
+                <Card style={styles.reviewCard}>
                   <View style={styles.reviewCardHead}>
                     <AppText
                       variant="base"
@@ -846,15 +868,10 @@ export default function FocusScreen() {
                       />
                     </View>
                   ) : null}
-                </View>
+                </Card>
               ) : null}
 
-              <View
-                style={[
-                  styles.reviewFoot,
-                  { backgroundColor: colors.node, borderColor: colors.border },
-                ]}
-              >
+              <Card style={styles.reviewFoot}>
                 <View style={styles.reviewFootRow}>
                   <View style={styles.streakRow}>
                     <Icon name="flame" size={15} color={colors.accent} />
@@ -880,7 +897,7 @@ export default function FocusScreen() {
                     ? `${level.remainingMinutes} min to ${level.nextName}.`
                     : 'Top level.'}
                 </AppText>
-              </View>
+              </Card>
             </FadeUp>
 
             {outcome.celebration === 'step' && outcome.nextTitle ? (
@@ -996,8 +1013,19 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
+  prepareCard: {
+    marginTop: 16,
+    padding: 22,
+  },
+  prepareTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    minHeight: 20,
+  },
   prepareTitle: {
-    marginTop: 8,
+    marginTop: 12,
   },
   prepareChain: {
     marginTop: 6,
@@ -1005,14 +1033,19 @@ const styles = StyleSheet.create({
   prepareDeadline: {
     marginTop: 10,
   },
-  prepareMeter: {
-    marginTop: 18,
+  prepareMeterBlock: {
+    marginTop: 20,
   },
-  prepareMeterCopy: {
-    marginTop: 7,
+  prepareMeterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginTop: 8,
   },
-  section: {
-    marginTop: 32,
+  sectionCard: {
+    marginTop: 14,
+    padding: 20,
   },
   segment: {
     marginTop: 12,
@@ -1020,18 +1053,31 @@ const styles = StyleSheet.create({
   sectionCopy: {
     marginTop: 10,
   },
-  checkList: {
-    marginTop: 12,
-    borderWidth: 1,
-    borderRadius: radii.card,
-    paddingHorizontal: 14,
+  checkCard: {
+    marginTop: 14,
+  },
+  checkHead: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 12,
+  },
+  checkHeadText: {
+    flex: 1,
+  },
+  checkHeadCopy: {
+    marginTop: 2,
   },
   checkRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    minHeight: 48,
-    paddingVertical: 8,
+    minHeight: 50,
+    paddingVertical: 9,
+    paddingHorizontal: 16,
   },
   checkCircle: {
     width: 19,
@@ -1171,8 +1217,6 @@ const styles = StyleSheet.create({
   },
   reviewCard: {
     marginTop: 26,
-    borderWidth: 1,
-    borderRadius: radii.card,
     padding: 16,
   },
   reviewCardHead: {
@@ -1200,8 +1244,6 @@ const styles = StyleSheet.create({
   },
   reviewFoot: {
     marginTop: 22,
-    borderWidth: 1,
-    borderRadius: radii.card,
     padding: 14,
   },
   reviewFootRow: {

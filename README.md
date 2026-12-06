@@ -5,6 +5,9 @@ streak kept alive by focused minutes.
 
 ## How it works
 
+- **Opening the app.** Today leads with one contextual card: the active chain's
+  next step, the one thing, a waiting chain, a kept day, or a first-step prompt.
+  Four short onboarding screens explain the idea before the first task is named.
 - **Daily goal.** Ten focused minutes keep the streak. The goal can be set to
   10, 15, 20, or 30 minutes in Settings.
 - **One thing.** Today shows a single task. Break it into steps, then begin a
@@ -14,8 +17,16 @@ streak kept alive by focused minutes.
   only its next step is shown.
 - **Focus sessions.** Pick 15, 25, or 50 minutes. Pause, end early, or keep
   going through the optional midpoint gate.
+- **Reminders.** A morning nudge names the next step. An evening save is only
+  scheduled while the daily goal is still open. Taps open focus when there is a
+  next step, otherwise Today. Permission is asked once during onboarding.
+- **Widget.** The home screen widget shows the open chain (or one thing), the
+  next step, progress, and the days kept. It updates when the app opens and
+  after each session.
 - **Celebrations.** Finished steps and chains end on a quiet review screen with
   progress, the next step, the daily goal, and the current level.
+- **Theme.** Warm paper in light mode, forest ink in dark mode, or follow the
+  device. One layout serves both.
 
 No account, no cloud, no feed. Everything stays on the device.
 
@@ -28,6 +39,9 @@ npx expo start
 
 Open on Android with a development build (`npx expo run:android`) or scan the
 QR code with Expo Go for the bundled-module experience.
+
+Reminders and the home screen widget use native modules that Expo Go does not
+include. Use a development or release build to test them.
 
 ## Quality checks
 
@@ -85,8 +99,10 @@ Then delete `android/app/.cxx` and rebuild. Replacing the SDK's
 src/app/          Expo Router routes (Today, Streak, Settings, focus, chains)
 src/components/   Shared UI primitives
 src/store/        Local state, persistence, migration, and actions
-src/lib/          Selectors, dates, deadlines, levels, notifications, haptics
-src/theme/        Dark-only colour tokens and type scale
+src/lib/          Selectors, dates, deadlines, levels, notifications, reminders,
+                  widget sync, haptics
+src/widgets/      Widget contract plus SwiftUI and Jetpack Compose layouts
+src/theme/        Warm paper and forest ink palettes, type scale, radii
 assets/           App icon, adaptive icon, splash, notification mark
 scripts/          Asset generation
 ```

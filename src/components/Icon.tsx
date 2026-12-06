@@ -1,7 +1,9 @@
 import {
   ArrowDown,
   ArrowLeft,
+  ArrowRight,
   ArrowUp,
+  Bell,
   Calendar,
   Check,
   ChevronDown,
@@ -11,12 +13,19 @@ import {
   Clock,
   Ellipsis,
   Flame,
+  Info,
+  LayoutGrid,
   Link,
+  Moon,
   Pause,
   Pencil,
   Play,
   Plus,
   Settings,
+  Sparkles,
+  Sun,
+  Target,
+  Timer,
   Trash,
   X,
   type LucideIcon,
@@ -30,6 +39,7 @@ export type IconName =
   | 'chevronLeft'
   | 'chevronDown'
   | 'arrowLeft'
+  | 'arrowRight'
   | 'arrowUp'
   | 'arrowDown'
   | 'play'
@@ -42,7 +52,15 @@ export type IconName =
   | 'clock'
   | 'calendar'
   | 'edit'
-  | 'more';
+  | 'more'
+  | 'sun'
+  | 'moon'
+  | 'bell'
+  | 'sparkles'
+  | 'info'
+  | 'layout'
+  | 'target'
+  | 'timer';
 
 type IconProps = {
   name: IconName;
@@ -59,6 +77,7 @@ const glyphs: Record<IconName, LucideIcon> = {
   chevronLeft: ChevronLeft,
   chevronDown: ChevronDown,
   arrowLeft: ArrowLeft,
+  arrowRight: ArrowRight,
   arrowUp: ArrowUp,
   arrowDown: ArrowDown,
   play: Play,
@@ -72,6 +91,14 @@ const glyphs: Record<IconName, LucideIcon> = {
   calendar: Calendar,
   edit: Pencil,
   more: Ellipsis,
+  sun: Sun,
+  moon: Moon,
+  bell: Bell,
+  sparkles: Sparkles,
+  info: Info,
+  layout: LayoutGrid,
+  target: Target,
+  timer: Timer,
 };
 
 export function Icon({ name, size = 18, color, strokeWidth = 1.6 }: IconProps) {

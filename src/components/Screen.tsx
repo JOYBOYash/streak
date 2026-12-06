@@ -49,8 +49,8 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   flex: { flex: 1 },
   content: {
-    paddingHorizontal: 22,
-    paddingTop: 8,
+    paddingHorizontal: 20,
+    paddingTop: 10,
   },
   inner: {
     width: '100%',

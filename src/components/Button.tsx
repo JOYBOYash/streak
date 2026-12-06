@@ -31,10 +31,9 @@ export function Button({
   const { colors } = useTheme();
 
   const background =
-    variant === 'primary' ? colors.accent : variant === 'danger' ? colors.danger : 'transparent';
+    variant === 'primary' ? colors.ink : variant === 'danger' ? colors.danger : 'transparent';
   const borderColor = variant === 'secondary' ? colors.borderStrong : 'transparent';
-  const tone = variant === 'secondary' ? 'strong' : 'onAccent';
-  const labelTone = disabled ? 'muted' : tone;
+  const labelTone = variant === 'secondary' ? 'strong' : variant === 'danger' ? 'onAccent' : 'onInk';
 
   return (
     <PressableScale
@@ -56,7 +55,7 @@ export function Button({
         !disabled && {
           backgroundColor:
             variant === 'primary'
-              ? colors.accentHover
+              ? colors.inkHover
               : variant === 'secondary'
                 ? colors.tile
                 : colors.danger,
@@ -65,14 +64,14 @@ export function Button({
     >
       <View style={styles.left}>
         {icon}
-        <AppText variant="button" tone={labelTone}>
+        <AppText variant="button" tone={disabled ? 'muted' : labelTone}>
           {label}
         </AppText>
       </View>
       {right ? (
         <AppText
           variant="label"
-          tone={disabled ? 'muted' : variant === 'secondary' ? 'muted' : 'onAccent'}
+          tone={disabled ? 'muted' : variant === 'secondary' ? 'muted' : 'onInk'}
           style={styles.right}
         >
           {right}
@@ -118,7 +117,7 @@ export function IconButton({
   onPress,
   label,
   tone = 'muted',
-  size = 40,
+  size = 44,
   iconSize = 18,
   bordered = true,
 }: {
@@ -141,8 +140,9 @@ export function IconButton({
         {
           width: size,
           height: size,
-          borderWidth: bordered ? 1 : 0,
+          borderWidth: bordered ? StyleSheet.hairlineWidth : 0,
           borderColor: colors.border,
+          backgroundColor: bordered ? colors.node : 'transparent',
         },
       ]}
       pressedStyle={{ backgroundColor: colors.tile }}
@@ -155,9 +155,9 @@ export function IconButton({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 48,
+    minHeight: 52,
     paddingHorizontal: 20,
-    paddingVertical: 10,
+    paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
   left: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 9,
   },
   right: {
     marginLeft: 12,

@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { IconButton, TextButton } from '@/components/Button';
+import { Card } from '@/components/Card';
 import { ConfirmSheet } from '@/components/ConfirmSheet';
 import { Icon } from '@/components/Icon';
 import { LineInput } from '@/components/LineInput';
@@ -133,7 +134,7 @@ export default function TaskEditorScreen() {
             </AppText>
 
             {stepCount > 0 ? (
-              <View style={[styles.stepList, { borderColor: colors.border }]}>
+              <Card padded={false} style={styles.stepList}>
                 {isNew
                   ? newSteps.map((step, index) => (
                       <StepRow
@@ -165,7 +166,7 @@ export default function TaskEditorScreen() {
                         }}
                       />
                     ))}
-              </View>
+              </Card>
             ) : null}
 
             <View style={[styles.addRow, { borderColor: colors.border }]}>
@@ -333,9 +334,8 @@ const styles = StyleSheet.create({
   },
   stepList: {
     marginTop: 14,
-    borderWidth: 1,
-    borderRadius: radii.card,
     paddingHorizontal: 14,
+    paddingVertical: 2,
   },
   stepRow: {
     flexDirection: 'row',

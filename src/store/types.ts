@@ -69,6 +69,9 @@ export type Settings = {
   reminderEnabled: boolean;
   reminderHour: number;
   reminderMinute: number;
+  eveningReminderEnabled: boolean;
+  eveningReminderHour: number;
+  eveningReminderMinute: number;
   lastDuration: SessionLength;
   dailyGoalMinutes: number;
 };

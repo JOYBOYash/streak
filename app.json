@@ -2,22 +2,23 @@
   "expo": {
     "name": "Streak",
     "slug": "streak",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "scheme": "streak",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#040709",
+    "backgroundColor": "#f2efe8",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.fallow.app"
+      "bundleIdentifier": "com.fallow.app",
+      "buildNumber": "4"
     },
     "android": {
       "package": "com.fallow.app",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#040709",
+        "backgroundColor": "#f2efe8",
         "monochromeImage": "./assets/monochrome-icon.png"
       },
       "predictiveBackGestureEnabled": false
@@ -31,18 +32,45 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#040709",
+          "backgroundColor": "#f2efe8",
           "image": "./assets/splash-icon.png",
           "imageWidth": 168,
-          "resizeMode": "contain"
+          "resizeMode": "contain",
+          "dark": {
+            "backgroundColor": "#121612",
+            "image": "./assets/splash-icon-dark.png"
+          }
         }
       ],
       [
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#5f7883",
-          "defaultChannel": "daily-streak"
+          "color": "#2d7a52",
+          "defaultChannel": "reminders"
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "enableAndroid": true,
+          "widgets": [
+            {
+              "name": "StreakWidget",
+              "displayName": "Streak",
+              "description": "Your next step, the chain, and the days you have kept.",
+              "ios": {
+                "supportedFamilies": ["systemSmall", "systemMedium"]
+              },
+              "android": {
+                "minWidth": 250,
+                "minHeight": 110,
+                "targetCellWidth": 4,
+                "targetCellHeight": 2,
+                "resizeMode": "both"
+              }
+            }
+          ]
         }
       ]
     ]

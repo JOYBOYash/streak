@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 
@@ -19,7 +19,7 @@ export function SoftSwitch({
     Animated.timing(progress, {
       toValue: value ? 1 : 0,
       duration: 160,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     }).start();
   }, [progress, value]);
 

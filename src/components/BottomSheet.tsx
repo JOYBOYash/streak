@@ -3,6 +3,7 @@ import {
   Animated,
   Easing,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -35,11 +36,17 @@ export function BottomSheet({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
-  const [translateY] = useState(() => new Animated.Value(460));
-  const [backdropOpacity] = useState(() => new Animated.Value(0));
+  const [translateY] = useState(() => new Animated.Value(Platform.OS === 'web' ? 0 : 460));
+  const [backdropOpacity] = useState(() => new Animated.Value(Platform.OS === 'web' ? 1 : 0));
 
   useEffect(() => {
     if (!visible) return;
+
+    if (Platform.OS === 'web') {
+      translateY.setValue(0);
+      backdropOpacity.setValue(1);
+      return;
+    }
 
     translateY.setValue(460);
     backdropOpacity.setValue(0);
@@ -82,6 +89,7 @@ export function BottomSheet({
             styles.sheet,
             {
               backgroundColor: colors.node,
+              borderColor: colors.border,
               paddingBottom: Math.max(insets.bottom, 22),
               transform: [{ translateY }],
             },
@@ -123,8 +131,9 @@ const styles = StyleSheet.create({
   sheet: {
     borderTopLeftRadius: radii.dialog,
     borderTopRightRadius: radii.dialog,
+    borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: 10,
-    paddingHorizontal: 22,
+    paddingHorizontal: 20,
   },
   grabber: {
     width: 36,

@@ -25,13 +25,24 @@ export const DAILY_GOAL_CAPTIONS: Record<number, string> = {
 
 export const DEFAULT_DAILY_GOAL = 10;
 
-export const REMINDER_TIMES = [
+export const MORNING_REMINDER_TIMES = [
+  { hour: 7, minute: 0 },
   { hour: 7, minute: 30 },
+  { hour: 8, minute: 0 },
   { hour: 8, minute: 30 },
+  { hour: 9, minute: 0 },
   { hour: 9, minute: 30 },
-  { hour: 12, minute: 30 },
+] as const;
+
+export const EVENING_REMINDER_TIMES = [
   { hour: 17, minute: 30 },
+  { hour: 18, minute: 0 },
+  { hour: 18, minute: 30 },
+  { hour: 19, minute: 0 },
   { hour: 19, minute: 30 },
-];
+  { hour: 20, minute: 0 },
+  { hour: 20, minute: 30 },
+  { hour: 21, minute: 0 },
+] as const;
 
 export const DEADLINE_HOURS = [9, 12, 18, 21] as const;

@@ -20,8 +20,11 @@ import { PressableScale } from '@/components/PressableScale';
 import { formatDeadlineQuiet } from '@/lib/deadline';
 import { useHaptics } from '@/lib/haptics';
 import { newId } from '@/lib/ids';
+import { SESSION_CAPTIONS, SESSION_LENGTHS } from '@/lib/practice';
 import { useStore } from '@/store';
+import type { SessionLength } from '@/store/types';
 import { useTheme } from '@/theme';
+import { depthStyle, squircle } from '@/theme/depth';
 import { fonts, radii } from '@/theme/tokens';
 
 type DraftStep = {
@@ -29,6 +32,7 @@ type DraftStep = {
   id: string | null;
   title: string;
   deadline: number | null;
+  minutes: SessionLength | null;
   done: boolean;
   completedAt: number | null;
 };
@@ -36,7 +40,7 @@ type DraftStep = {
 export default function ChainEditorScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { state, actions } = useStore();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const haptics = useHaptics();
 
   const chain = id ? state.chains.find((item) => item.id === id) ?? null : null;
@@ -50,12 +54,14 @@ export default function ChainEditorScreen() {
       id: task.id,
       title: task.title,
       deadline: task.deadline,
+      minutes: task.minutes,
       done: task.done,
       completedAt: task.completedAt,
     })),
   );
   const [draft, setDraft] = useState('');
   const [deadlineTarget, setDeadlineTarget] = useState<'chain' | string | null>(null);
+  const [timerTarget, setTimerTarget] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const filledSteps = steps.filter((step) => step.title.trim().length > 0);
@@ -89,6 +95,7 @@ export default function ChainEditorScreen() {
         id: null,
         title: text,
         deadline: null,
+        minutes: null,
         done: false,
         completedAt: null,
       },
@@ -132,6 +139,12 @@ export default function ChainEditorScreen() {
     }
   }
 
+  function changeTimer(value: SessionLength | null) {
+    if (!timerTarget) return;
+    updateStep(timerTarget, { minutes: value });
+    haptics.select();
+  }
+
   function save() {
     if (!canSave) return;
     setSubmitting(true);
@@ -145,6 +158,7 @@ export default function ChainEditorScreen() {
             id: null,
             title: draft.trim(),
             deadline: null,
+            minutes: null,
             done: false,
             completedAt: null,
           },
@@ -157,6 +171,7 @@ export default function ChainEditorScreen() {
         id: step.id ?? undefined,
         title: step.title.trim(),
         deadline: step.deadline,
+        minutes: step.minutes,
         done: step.done,
         completedAt: step.completedAt,
       }));
@@ -181,6 +196,9 @@ export default function ChainEditorScreen() {
       ? steps.find((step) => step.key === deadlineTarget) ?? null
       : null;
   const editingValue = deadlineTarget === 'chain' ? chainDeadline : editingStep?.deadline ?? null;
+  const timerStep = timerTarget
+    ? steps.find((step) => step.key === timerTarget) ?? null
+    : null;
 
   return (
     <SafeAreaView
@@ -226,6 +244,8 @@ export default function ChainEditorScreen() {
               accessibilityLabel="Chain deadline"
               style={[
                 styles.deadlineRow,
+                squircle(radii.card),
+                depthStyle(scheme, 'card'),
                 { backgroundColor: colors.node, borderColor: colors.border },
               ]}
               pressedStyle={styles.pressed}
@@ -249,7 +269,8 @@ export default function ChainEditorScreen() {
               ) : null}
             </View>
             <AppText variant="base" tone="muted" style={styles.stepsCopy}>
-              In order. One step shows at a time.
+              In order. One step shows at a time. Give a step its own timer if it needs
+              longer or shorter.
             </AppText>
 
             {steps.map((step, index) => (
@@ -257,6 +278,7 @@ export default function ChainEditorScreen() {
                 key={step.key}
                 style={[
                   styles.stepCard,
+                  squircle(radii.card),
                   { backgroundColor: colors.node, borderColor: colors.border },
                 ]}
               >
@@ -304,23 +326,53 @@ export default function ChainEditorScreen() {
                   </PressableScale>
                 </View>
 
-                <View style={styles.stepBottom}>
-                  <PressableScale
-                    onPress={() => {
-                      haptics.select();
-                      setDeadlineTarget(step.key);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Deadline for ${step.title || `step ${index + 1}`}`}
-                    style={styles.stepDeadline}
-                    pressedStyle={styles.pressed}
-                    scaleTo={0.96}
-                  >
-                    <Icon name="clock" size={14} color={colors.faint} />
-                    <AppText variant="base" tone="faint">
-                      {step.deadline ? formatDeadlineQuiet(step.deadline) : 'Add deadline'}
-                    </AppText>
-                  </PressableScale>
+                <View style={[styles.stepBottom, { borderTopColor: colors.border }]}>
+                  <View style={styles.stepMeta}>
+                    <PressableScale
+                      onPress={() => {
+                        haptics.select();
+                        setTimerTarget(null);
+                        setDeadlineTarget(step.key);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Deadline for ${step.title || `step ${index + 1}`}`}
+                      style={styles.stepDeadline}
+                      pressedStyle={styles.pressed}
+                      scaleTo={0.96}
+                    >
+                      <Icon name="clock" size={14} color={colors.faint} />
+                      <AppText variant="base" tone="faint" numberOfLines={1}>
+                        {step.deadline ? formatDeadlineQuiet(step.deadline) : 'Add deadline'}
+                      </AppText>
+                    </PressableScale>
+
+                    <PressableScale
+                      onPress={() => {
+                        haptics.select();
+                        setDeadlineTarget(null);
+                        setTimerTarget(step.key);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Timer for ${step.title || `step ${index + 1}`}`}
+                      style={[
+                        styles.stepTimer,
+                        step.minutes
+                          ? { backgroundColor: colors.accentSoft, borderColor: colors.accentSoft }
+                          : { borderColor: colors.border },
+                      ]}
+                      pressedStyle={styles.pressed}
+                      scaleTo={0.96}
+                    >
+                      <Icon
+                        name="timer"
+                        size={13}
+                        color={step.minutes ? colors.accent : colors.faint}
+                      />
+                      <AppText variant="baseStrong" tone={step.minutes ? 'accent' : 'faint'}>
+                        {step.minutes ? `${step.minutes} min` : 'Timer'}
+                      </AppText>
+                    </PressableScale>
+                  </View>
 
                   <View style={styles.moveRow}>
                     {index > 0 ? (
@@ -396,7 +448,82 @@ export default function ChainEditorScreen() {
           style={styles.deadlineDone}
         />
       </BottomSheet>
+
+      <BottomSheet
+        visible={timerTarget !== null}
+        onClose={() => setTimerTarget(null)}
+        title="Step timer"
+        description={timerStep?.title}
+        scroll
+      >
+        <View style={styles.timerOptions}>
+          <TimerOption
+            title="Use session default"
+            caption={`Follows your last-used length (${state.settings.lastDuration} min).`}
+            selected={!timerStep?.minutes}
+            onPress={() => changeTimer(null)}
+          />
+          {SESSION_LENGTHS.map((value) => (
+            <TimerOption
+              key={value}
+              title={`${value} min`}
+              caption={SESSION_CAPTIONS[value]}
+              selected={timerStep?.minutes === value}
+              onPress={() => changeTimer(value)}
+            />
+          ))}
+        </View>
+        <Button label="Done" onPress={() => setTimerTarget(null)} style={styles.deadlineDone} />
+      </BottomSheet>
     </SafeAreaView>
+  );
+}
+
+function TimerOption({
+  title,
+  caption,
+  selected,
+  onPress,
+}: {
+  title: string;
+  caption: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const { colors, scheme } = useTheme();
+
+  return (
+    <PressableScale
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      accessibilityLabel={`${title}. ${caption}`}
+      style={[
+        styles.timerOption,
+        squircle(radii.card),
+        depthStyle(scheme, selected ? 'raised' : 'card'),
+        {
+          backgroundColor: selected ? colors.accentSoft : colors.panel,
+          borderColor: selected ? colors.accent : colors.border,
+        },
+      ]}
+      pressedStyle={styles.pressed}
+      scaleTo={0.98}
+    >
+      <View style={styles.timerOptionText}>
+        <AppText variant="bodyStrong" tone={selected ? 'accent' : 'strong'}>
+          {title}
+        </AppText>
+        <AppText variant="base" tone="faint">
+          {caption}
+        </AppText>
+      </View>
+      {selected ? (
+        <View style={[styles.timerCheck, { backgroundColor: colors.accent }]}>
+          <Icon name="check" size={12} color={colors.onAccent} strokeWidth={2.2} />
+        </View>
+      ) : null}
+    </PressableScale>
   );
 }
 
@@ -456,7 +583,6 @@ const styles = StyleSheet.create({
   },
   stepCard: {
     borderWidth: 1,
-    borderRadius: radii.card,
     padding: 12,
     marginTop: 10,
   },
@@ -497,14 +623,59 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 2,
+    gap: 8,
+    marginTop: 4,
+    paddingTop: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  stepMeta: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
   },
   stepDeadline: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     minHeight: 40,
-    paddingRight: 8,
+    paddingRight: 4,
+  },
+  stepTimer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    minHeight: 30,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderWidth: 1,
+    ...squircle(999),
+  },
+  timerOptions: {
+    gap: 8,
+    marginTop: 14,
+  },
+  timerOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 64,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  timerOptionText: {
+    flex: 1,
+    gap: 2,
+  },
+  timerCheck: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   moveRow: {
     flexDirection: 'row',

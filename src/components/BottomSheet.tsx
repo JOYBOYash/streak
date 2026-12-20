@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme';
+import { depthStyle, continuous } from '@/theme/depth';
 import { motion, radii } from '@/theme/tokens';
 import { AppText } from './AppText';
 
@@ -33,7 +34,7 @@ export function BottomSheet({
   children: ReactNode;
   scroll?: boolean;
 }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const [translateY] = useState(() => new Animated.Value(Platform.OS === 'web' ? 0 : 460));
@@ -87,6 +88,7 @@ export function BottomSheet({
         <Animated.View
           style={[
             styles.sheet,
+            depthStyle(scheme, 'sheet'),
             {
               backgroundColor: colors.node,
               borderColor: colors.border,
@@ -95,6 +97,10 @@ export function BottomSheet({
             },
           ]}
         >
+          <View
+            pointerEvents="none"
+            style={[styles.sheetHighlight, { backgroundColor: colors.borderStrong }]}
+          />
           <View style={[styles.grabber, { backgroundColor: colors.borderStrong }]} />
           {title ? (
             <View style={styles.head}>
@@ -132,8 +138,21 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radii.dialog,
     borderTopRightRadius: radii.dialog,
     borderTopWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 0,
     paddingTop: 10,
     paddingHorizontal: 20,
+    ...continuous,
+  },
+  sheetHighlight: {
+    position: 'absolute',
+    left: 28,
+    right: 28,
+    top: 0,
+    height: 1,
+    borderRadius: 1,
+    opacity: 0.45,
   },
   grabber: {
     width: 36,

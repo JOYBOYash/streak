@@ -19,6 +19,7 @@ export type ChainTask = {
   done: boolean;
   completedAt: number | null;
   deadline: number | null;
+  minutes: SessionLength | null;
 };
 
 export type Chain = {
@@ -34,6 +35,7 @@ export type ChainTaskInput = {
   id?: string;
   title: string;
   deadline: number | null;
+  minutes?: SessionLength | null;
   done?: boolean;
   completedAt?: number | null;
 };

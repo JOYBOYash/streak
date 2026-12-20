@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 
 import { useTheme } from '@/theme';
+import { squircle } from '@/theme/depth';
 import { fonts, radii } from '@/theme/tokens';
 
 type Variant = 'title' | 'body';
@@ -69,7 +70,7 @@ export function LineInput({
 const styles = StyleSheet.create({
   base: {
     borderWidth: 1,
-    borderRadius: radii.input,
+    ...squircle(radii.input),
     outlineStyle: 'solid',
     outlineWidth: 0,
     paddingHorizontal: 16,

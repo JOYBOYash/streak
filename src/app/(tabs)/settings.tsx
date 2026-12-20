@@ -28,6 +28,7 @@ import { buildWidgetProps } from '@/lib/widgetSync';
 import { useStore } from '@/store';
 import type { Appearance } from '@/store/types';
 import { useTheme } from '@/theme';
+import { depthStyle, squircle } from '@/theme/depth';
 import { radii } from '@/theme/tokens';
 
 const APPEARANCE_OPTIONS: { value: Appearance; label: string }[] = [
@@ -228,6 +229,14 @@ export default function SettingsScreen() {
               </AppText>
             </View>
           </View>
+          <AppText
+            variant="base"
+            tone="faint"
+            style={[styles.practiceNote, { borderTopColor: colors.border }]}
+          >
+            Chain steps can carry their own 15, 25, or 50 minute timer. When time is up,
+            add 5 or 15 minutes or mark the step done.
+          </AppText>
         </Card>
 
         <Card style={styles.card}>
@@ -268,27 +277,15 @@ export default function SettingsScreen() {
             </View>
           </View>
 
-          <View style={[styles.widgetStage, { backgroundColor: colors.tile }]}>
+          <View style={[styles.widgetStage, squircle(radii.card), { backgroundColor: colors.tile }]}>
             <View
               style={[
                 styles.widgetPreview,
+                squircle(19),
+                depthStyle(scheme, 'raised'),
                 {
                   backgroundColor: colors.node,
                   borderColor: colors.border,
-                  ...(Platform.OS === 'web'
-                    ? {
-                        boxShadow: `0 5px 10px ${
-                          scheme === 'dark'
-                            ? 'rgba(0, 0, 0, 0.2)'
-                            : 'rgba(74, 70, 60, 0.06)'
-                        }`,
-                      }
-                    : {
-                        shadowColor: scheme === 'dark' ? '#000000' : '#4a463c',
-                        shadowOpacity: scheme === 'dark' ? 0.2 : 0.06,
-                        shadowRadius: 10,
-                        shadowOffset: { width: 0, height: 5 },
-                      }),
                 },
               ]}
             >
@@ -639,7 +636,7 @@ const styles = StyleSheet.create({
   headIcon: {
     width: 38,
     height: 38,
-    borderRadius: 12,
+    ...squircle(12),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -689,6 +686,11 @@ const styles = StyleSheet.create({
   caption: {
     marginTop: 9,
   },
+  practiceNote: {
+    marginTop: 18,
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   reminderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -706,7 +708,7 @@ const styles = StyleSheet.create({
   reminderIcon: {
     width: 36,
     height: 36,
-    borderRadius: 12,
+    ...squircle(12),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -718,14 +720,11 @@ const styles = StyleSheet.create({
   },
   widgetStage: {
     marginTop: 18,
-    borderRadius: radii.card,
     padding: 10,
   },
   widgetPreview: {
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 19,
     padding: 16,
-    elevation: 1,
   },
   widgetTop: {
     flexDirection: 'row',

@@ -106,6 +106,10 @@ function readDeadline(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
 }
 
+function readSessionLength(value: unknown): SessionLength | null {
+  return value === 15 || value === 25 || value === 50 ? value : null;
+}
+
 function normalizeSteps(value: unknown): TaskStep[] {
   if (!Array.isArray(value)) return [];
   return value
@@ -151,6 +155,7 @@ function normalizeChainTasks(value: unknown): ChainTask[] {
             ? task.completedAt
             : null,
         deadline: readDeadline(task.deadline),
+        minutes: readSessionLength(task.minutes),
       };
     })
     .filter((task) => task.title.length > 0);
@@ -445,6 +450,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           done: task.done ?? false,
           completedAt: task.done ? (task.completedAt ?? now) : null,
           deadline: task.deadline,
+          minutes: task.minutes ?? null,
         }))
         .filter((task) => task.title.length > 0),
       deadline: input.deadline,
@@ -472,6 +478,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           done: task.done ?? false,
           completedAt: task.done ? (task.completedAt ?? Date.now()) : null,
           deadline: task.deadline,
+          minutes: task.minutes ?? null,
         }))
         .filter((task) => task.title.length > 0);
 

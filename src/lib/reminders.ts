@@ -24,7 +24,7 @@ export function buildReminderPlan(state: PracticeState): ReminderPlan {
       stepTitle: step?.title ?? quick?.title ?? null,
       chainTitle: chain?.title ?? null,
       streak,
-      sessionMinutes: settings.lastDuration,
+      sessionMinutes: step?.minutes ?? settings.lastDuration,
     },
     evening: {
       enabled: settings.eveningReminderEnabled,

@@ -7,11 +7,13 @@ import { Button, TextButton } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { DeadlineLabel } from '@/components/DeadlineLabel';
 import { FadeUp } from '@/components/FadeUp';
+import { HeroMotif } from '@/components/HeroMotif';
 import { Icon, type IconName } from '@/components/Icon';
 import { PressableScale } from '@/components/PressableScale';
 import { ProgressLine } from '@/components/ProgressLine';
 import { Screen } from '@/components/Screen';
 import { TaskPickerSheet } from '@/components/TaskPickerSheet';
+import { TimerTag } from '@/components/TimerTag';
 import { formatHeaderDate, formatTimestampTime } from '@/lib/date';
 import { formatWeekTotal } from '@/lib/format';
 import { useHaptics } from '@/lib/haptics';
@@ -77,6 +79,7 @@ export default function TodayScreen() {
               title: item.title,
               done: item.done,
               deadline: null as number | null,
+              minutes: null as number | null,
               index: index + 1,
             }))
             .filter((item) => !item.done)
@@ -157,7 +160,7 @@ export default function TodayScreen() {
         </FadeUp>
 
         <FadeUp delay={60}>
-          <Card style={styles.hero}>
+          <Card style={styles.hero} depth="hero" decor={<HeroMotif />}>
             {chain && step ? (
               <>
                 <View style={styles.heroTop}>
@@ -172,11 +175,15 @@ export default function TodayScreen() {
                 <AppText variant="base" tone="muted" numberOfLines={1} style={styles.chainName}>
                   {chain.title}
                 </AppText>
-                <DeadlineLabel
-                  deadline={step.deadline ?? chain.deadline}
-                  prefix={step.deadline ? 'Step due' : 'Chain due'}
-                  style={styles.heroDeadline}
-                />
+                {step.deadline || chain.deadline || step.minutes ? (
+                  <View style={styles.heroMeta}>
+                    <DeadlineLabel
+                      deadline={step.deadline ?? chain.deadline}
+                      prefix={step.deadline ? 'Step due' : 'Chain due'}
+                    />
+                    <TimerTag minutes={step.minutes} tone="assigned" />
+                  </View>
+                ) : null}
                 <View style={styles.heroMeter}>
                   <ProgressLine progress={chainProgress(chain)} height={4} />
                   <View style={styles.meterRow}>
@@ -191,7 +198,7 @@ export default function TodayScreen() {
                 <Button
                   label="Begin focus"
                   onPress={beginFocus}
-                  right={`${settings.lastDuration} min`}
+                  right={`${step.minutes ?? settings.lastDuration} min`}
                   style={styles.heroButton}
                 />
                 <View style={styles.heroFoot}>
@@ -275,11 +282,15 @@ export default function TodayScreen() {
                 <AppText variant="base" tone="muted" numberOfLines={1} style={styles.chainName}>
                   Next: {waitingStep.title}
                 </AppText>
-                <DeadlineLabel
-                  deadline={waitingStep.deadline ?? waitingChain.deadline}
-                  prefix={waitingStep.deadline ? 'Step due' : 'Chain due'}
-                  style={styles.heroDeadline}
-                />
+                {waitingStep.deadline || waitingChain.deadline || waitingStep.minutes ? (
+                  <View style={styles.heroMeta}>
+                    <DeadlineLabel
+                      deadline={waitingStep.deadline ?? waitingChain.deadline}
+                      prefix={waitingStep.deadline ? 'Step due' : 'Chain due'}
+                    />
+                    <TimerTag minutes={waitingStep.minutes} tone="assigned" />
+                  </View>
+                ) : null}
                 <View style={styles.heroMeter}>
                   <ProgressLine progress={chainProgress(waitingChain)} height={4} />
                   <View style={styles.meterRow}>
@@ -298,7 +309,7 @@ export default function TodayScreen() {
                     actions.setActiveChain(waitingChain.id);
                     router.push('/focus');
                   }}
-                  right={`${settings.lastDuration} min`}
+                  right={`${waitingStep.minutes ?? settings.lastDuration} min`}
                   style={styles.heroButton}
                 />
                 <View style={styles.heroFoot}>
@@ -360,8 +371,10 @@ export default function TodayScreen() {
                   What is the one thing?
                 </AppText>
                 <AppText variant="body" tone="muted" style={styles.emptyCopy}>
-                  Name the smallest next step. Streak will keep it in view, time a quiet
-                  session, and count the day.
+                  You&apos;ve doomscrolled enough. Time to doomSTREAK your tasks.
+                </AppText>
+                <AppText variant="base" tone="faint" style={styles.emptyHint}>
+                  Streak holds it in view, times a quiet session, and counts the day.
                 </AppText>
                 <Button
                   label="Name your first thing"
@@ -424,8 +437,14 @@ export default function TodayScreen() {
                     <AppText variant="baseStrong" numberOfLines={2}>
                       {item.title}
                     </AppText>
-                    {item.deadline ? (
-                      <DeadlineLabel deadline={item.deadline} style={styles.listDeadline} />
+                    {item.deadline || item.minutes ? (
+                      <View style={styles.listMeta}>
+                        <DeadlineLabel deadline={item.deadline} />
+                        <TimerTag
+                          minutes={item.minutes}
+                          tone={chain ? 'assigned' : 'quiet'}
+                        />
+                      </View>
                     ) : null}
                   </View>
                   {chain ? (
@@ -788,8 +807,13 @@ const styles = StyleSheet.create({
   quickMeta: {
     marginTop: 8,
   },
-  heroDeadline: {
+  heroMeta: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 10,
     marginTop: 10,
+    minHeight: 26,
   },
   heroMeter: {
     marginTop: 20,
@@ -823,6 +847,10 @@ const styles = StyleSheet.create({
   },
   emptyCopy: {
     marginTop: 10,
+    maxWidth: 420,
+  },
+  emptyHint: {
+    marginTop: 8,
     maxWidth: 420,
   },
   sectionHead: {
@@ -863,10 +891,13 @@ const styles = StyleSheet.create({
   },
   listText: {
     flex: 1,
-    gap: 2,
+    gap: 4,
   },
-  listDeadline: {
-    marginTop: 2,
+  listMeta: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
   },
   weekRow: {
     flexDirection: 'row',

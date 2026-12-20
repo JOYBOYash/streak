@@ -3,6 +3,8 @@
 A small focus game. One thing at a time, a few things in order, and a daily
 streak kept alive by focused minutes.
 
+You've doomscrolled enough. Time to doomSTREAK your tasks.
+
 ## How it works
 
 - **Opening the app.** Today leads with one contextual card: the active chain's
@@ -11,15 +13,19 @@ streak kept alive by focused minutes.
 - **Daily goal.** Ten focused minutes keep the streak. The goal can be set to
   10, 15, 20, or 30 minutes in Settings.
 - **One thing.** Today shows a single task. Break it into steps, then begin a
-  timed session.
+  timed session. Marking a quick task done in the session marks the thing done.
 - **Chains.** A chain is a short list of steps in order, with an optional
-  deadline on the chain and on each step. One chain is active at a time and
-  only its next step is shown.
-- **Focus sessions.** Pick 15, 25, or 50 minutes. Pause, end early, or keep
-  going through the optional midpoint gate.
-- **Reminders.** A morning nudge names the next step. An evening save is only
-  scheduled while the daily goal is still open. Taps open focus when there is a
-  next step, otherwise Today. Permission is asked once during onboarding.
+  deadline on the chain and on each step and an optional 15, 25, or 50 minute
+  timer on each step. One chain is active at a time and only its next step is
+  shown.
+- **Focus sessions.** Pick 15, 25, or 50 minutes, or start from the timer saved
+  on the chain step. Pause, done early, end early, or keep going through the
+  optional midpoint gate. When the timer reaches 00:00 it waits: add 5 or 15
+  minutes, mark the step done, or end without completing.
+- **Reminders.** A morning nudge names the next step and its saved timer. An
+  evening save is only scheduled while the daily goal is still open. Taps open
+  focus when there is a next step, otherwise Today. Permission is asked once
+  during onboarding.
 - **Widget.** The home screen widget shows the open chain (or one thing), the
   next step, progress, and the days kept. It updates when the app opens and
   after each session.
@@ -102,7 +108,8 @@ src/store/        Local state, persistence, migration, and actions
 src/lib/          Selectors, dates, deadlines, levels, notifications, reminders,
                   widget sync, haptics
 src/widgets/      Widget contract plus SwiftUI and Jetpack Compose layouts
-src/theme/        Warm paper and forest ink palettes, type scale, radii
+src/theme/        Warm paper and forest ink palettes, type scale, radii, layered
+                  depth and continuous corners
 assets/           App icon, adaptive icon, splash, notification mark
 scripts/          Asset generation
 ```

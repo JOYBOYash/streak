@@ -1,42 +1,50 @@
-import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { ReactNode } from 'react';
 
 import { useTheme } from '@/theme';
+import { depthStyle, squircle, type DepthLevel } from '@/theme/depth';
 import { radii } from '@/theme/tokens';
 
 export function Card({
   children,
   style,
   padded = true,
+  depth = 'card',
+  decor,
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   padded?: boolean;
+  depth?: DepthLevel;
+  decor?: ReactNode;
 }) {
   const { colors, scheme } = useTheme();
-  const shadow =
-    scheme === 'dark' ? 'rgba(0, 0, 0, 0.24)' : 'rgba(74, 70, 60, 0.07)';
 
   return (
     <View
       style={[
         styles.base,
+        squircle(radii.card),
         {
           backgroundColor: colors.node,
           borderColor: colors.border,
-          ...(Platform.OS === 'web'
-            ? { boxShadow: `0 9px 18px ${shadow}` }
-            : {
-                shadowColor: scheme === 'dark' ? '#000000' : '#4a463c',
-                shadowOpacity: scheme === 'dark' ? 0.24 : 0.07,
-                shadowRadius: 18,
-                shadowOffset: { width: 0, height: 9 },
-              }),
         },
+        depthStyle(scheme, depth),
         padded && styles.padded,
         style,
       ]}
     >
+      {decor ? (
+        <View pointerEvents="none" style={[styles.decor, squircle(radii.card)]}>
+          {decor}
+        </View>
+      ) : null}
+      {scheme === 'dark' ? (
+        <View
+          pointerEvents="none"
+          style={[styles.highlight, { backgroundColor: colors.borderStrong }]}
+        />
+      ) : null}
       {children}
     </View>
   );
@@ -45,10 +53,25 @@ export function Card({
 const styles = StyleSheet.create({
   base: {
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radii.card,
-    elevation: 3,
   },
   padded: {
     padding: 20,
+  },
+  decor: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    overflow: 'hidden',
+  },
+  highlight: {
+    position: 'absolute',
+    left: 22,
+    right: 22,
+    top: 0,
+    height: 1,
+    borderRadius: 1,
+    opacity: 0.55,
   },
 });

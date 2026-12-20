@@ -6,10 +6,12 @@ import { Button, TextButton } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { DeadlineLabel } from '@/components/DeadlineLabel';
 import { FadeUp } from '@/components/FadeUp';
+import { HeroMotif } from '@/components/HeroMotif';
 import { Icon } from '@/components/Icon';
 import { PressableScale } from '@/components/PressableScale';
 import { ProgressLine } from '@/components/ProgressLine';
 import { Screen } from '@/components/Screen';
+import { TimerTag } from '@/components/TimerTag';
 import { formatShortDate, formatWeekRange } from '@/lib/date';
 import { formatWeekTotal } from '@/lib/format';
 import { useHaptics } from '@/lib/haptics';
@@ -33,6 +35,7 @@ import {
 import { useStore } from '@/store';
 import type { Chain } from '@/store/types';
 import { useTheme } from '@/theme';
+import { squircle } from '@/theme/depth';
 
 export default function StreakScreen() {
   const { state } = useStore();
@@ -79,7 +82,11 @@ export default function StreakScreen() {
       </FadeUp>
 
       <FadeUp delay={60}>
-        <Card style={styles.hero}>
+        <Card
+          style={styles.hero}
+          depth="hero"
+          decor={<HeroMotif muted={streak === 0} />}
+        >
           <View style={styles.heroTop}>
             <AppText variant="eyebrow" tone="accent">
               CURRENT STREAK
@@ -226,7 +233,7 @@ export default function StreakScreen() {
       </FadeUp>
 
       <FadeUp delay={180}>
-        <Card style={styles.levelCard}>
+        <Card style={styles.levelCard} depth="raised">
           <View style={styles.levelTop}>
             <AppText variant="section">Level {level.number}</AppText>
             <AppText variant="base" tone="faint">
@@ -340,6 +347,7 @@ function ChainCard({
           styles.chainCard,
           active && { backgroundColor: colors.selected, borderColor: colors.accent },
         ]}
+        depth={active ? 'raised' : 'card'}
       >
         <View style={styles.chainTop}>
           <View style={styles.chainStatus}>
@@ -360,9 +368,12 @@ function ChainCard({
           {chain.title}
         </AppText>
         {next ? (
-          <AppText variant="base" tone="muted" numberOfLines={1} style={styles.chainNext}>
-            Next: {next.title}
-          </AppText>
+          <View style={styles.chainNextRow}>
+            <AppText variant="base" tone="muted" numberOfLines={1} style={styles.chainNext}>
+              Next: {next.title}
+            </AppText>
+            <TimerTag minutes={next.minutes} tone={active ? 'assigned' : 'quiet'} />
+          </View>
         ) : null}
 
         <View style={styles.chainMeter}>
@@ -400,7 +411,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    borderRadius: 999,
+    ...squircle(999),
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
@@ -493,8 +504,14 @@ const styles = StyleSheet.create({
   chainTitle: {
     marginTop: 12,
   },
-  chainNext: {
+  chainNextRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     marginTop: 5,
+  },
+  chainNext: {
+    flex: 1,
   },
   chainMeter: {
     marginTop: 16,

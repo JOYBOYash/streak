@@ -2,6 +2,7 @@ import { StyleSheet, View, type ViewStyle } from 'react-native';
 import type { ReactNode } from 'react';
 
 import { useTheme } from '@/theme';
+import { depthStyle, squircle } from '@/theme/depth';
 import { radii } from '@/theme/tokens';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
@@ -28,11 +29,20 @@ export function Button({
   style,
   accessibilityHint,
 }: ButtonProps) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
 
   const background =
-    variant === 'primary' ? colors.ink : variant === 'danger' ? colors.danger : 'transparent';
-  const borderColor = variant === 'secondary' ? colors.borderStrong : 'transparent';
+    variant === 'primary'
+      ? colors.ink
+      : variant === 'danger'
+        ? colors.danger
+        : colors.panel;
+  const borderColor =
+    variant === 'secondary'
+      ? colors.borderStrong
+      : variant === 'primary'
+        ? colors.ink
+        : colors.danger;
   const labelTone = variant === 'secondary' ? 'strong' : variant === 'danger' ? 'onAccent' : 'onInk';
 
   return (
@@ -48,8 +58,9 @@ export function Button({
         styles.pill,
         {
           backgroundColor: disabled && variant !== 'secondary' ? colors.tile : background,
-          borderColor,
+          borderColor: disabled && variant !== 'secondary' ? 'transparent' : borderColor,
         },
+        !disabled && depthStyle(scheme, 'button'),
       ]}
       pressedStyle={
         !disabled && {
@@ -129,7 +140,7 @@ export function IconButton({
   iconSize?: number;
   bordered?: boolean;
 }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   return (
     <PressableScale
       onPress={onPress}
@@ -144,6 +155,7 @@ export function IconButton({
           borderColor: colors.border,
           backgroundColor: bordered ? colors.node : 'transparent',
         },
+        bordered && depthStyle(scheme, 'segment'),
       ]}
       pressedStyle={{ backgroundColor: colors.tile }}
       scaleTo={0.92}
@@ -164,7 +176,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   pill: {
-    borderRadius: radii.pill,
+    ...squircle(radii.pill),
   },
   left: {
     flexDirection: 'row',
@@ -186,6 +198,6 @@ const styles = StyleSheet.create({
   iconButton: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radii.icon,
+    ...squircle(radii.icon),
   },
 });

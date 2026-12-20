@@ -5,7 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button, IconButton } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { HeroMotif } from '@/components/HeroMotif';
 import { Icon, type IconName } from '@/components/Icon';
+import { squircle } from '@/theme/depth';
 import { useTheme } from '@/theme';
 
 const ROWS: { icon: IconName; title: string; detail: string }[] = [
@@ -17,7 +19,8 @@ const ROWS: { icon: IconName; title: string; detail: string }[] = [
   {
     icon: 'timer',
     title: 'Take a quiet session',
-    detail: '15, 25, or 50 minutes. The timer holds the space so you can work.',
+    detail:
+      '15, 25, or 50 minutes. When time is up, add 5 or 15 minutes, or mark it done.',
   },
   {
     icon: 'flame',
@@ -27,7 +30,7 @@ const ROWS: { icon: IconName; title: string; detail: string }[] = [
   {
     icon: 'chain',
     title: 'Follow the chain',
-    detail: 'A chain holds a few steps in order. Only the next step shows.',
+    detail: 'A chain holds a few steps in order, each with its own timer. Only the next step shows.',
   },
   {
     icon: 'bell',
@@ -102,7 +105,11 @@ export default function HowItWorksScreen() {
             ))}
           </Card>
 
-          <Card style={styles.noteCard}>
+          <Card
+            style={styles.noteCard}
+            depth="raised"
+            decor={<HeroMotif muted />}
+          >
             <View style={styles.noteTop}>
               <Icon name="sparkles" size={16} color={colors.accent} />
               <AppText variant="eyebrow" tone="accent">
@@ -113,7 +120,8 @@ export default function HowItWorksScreen() {
               Open Today. The card already knows what is next.
             </AppText>
             <AppText variant="base" tone="muted" style={styles.noteCopy}>
-              Begin there. When the session ends, the chain moves forward and the day gets
+              Begin there. When the timer reaches zero it waits for you: add a little
+              time, or mark the step done. The chain moves forward and the day gets
               closer to kept.
             </AppText>
           </Card>
@@ -179,7 +187,7 @@ const styles = StyleSheet.create({
   iconBubble: {
     width: 42,
     height: 42,
-    borderRadius: 14,
+    ...squircle(14),
     alignItems: 'center',
     justifyContent: 'center',
   },

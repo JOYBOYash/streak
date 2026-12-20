@@ -13,16 +13,19 @@ import { AppText } from '@/components/AppText';
 import { Button, IconButton, TextButton } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { FadeUp } from '@/components/FadeUp';
+import { HeroMotif } from '@/components/HeroMotif';
 import { Icon } from '@/components/Icon';
 import { LineInput } from '@/components/LineInput';
 import { PressableScale } from '@/components/PressableScale';
 import { SoftSwitch } from '@/components/SoftSwitch';
+import { TimerTag } from '@/components/TimerTag';
 import { formatTimeOfDay } from '@/lib/date';
 import { useHaptics } from '@/lib/haptics';
 import { ensureNotificationPermission } from '@/lib/notifications';
 import { useStore } from '@/store';
 import type { Settings } from '@/store/types';
 import { useTheme } from '@/theme';
+import { squircle } from '@/theme/depth';
 import { radii } from '@/theme/tokens';
 
 const STEP_COUNT = 4;
@@ -224,7 +227,7 @@ function HeroStep() {
         every kept day into a chain you can see.
       </AppText>
 
-      <Card style={styles.sampleCard}>
+      <Card style={styles.sampleCard} depth="hero" decor={<HeroMotif />}>
         <View style={styles.sampleTop}>
           <AppText variant="eyebrow" tone="accent">
             TODAY · 25 MIN
@@ -263,7 +266,7 @@ function HowStep() {
     {
       icon: 'timer' as const,
       title: 'Take a quiet session',
-      detail: 'A timer, a small path, no feeds.',
+      detail: 'A timer, a small path, no feeds. When time is up, add a little or mark it done.',
     },
     {
       icon: 'chain' as const,
@@ -310,14 +313,12 @@ function HowStep() {
         ))}
       </Card>
 
-      <Card style={styles.chainCard}>
+      <Card style={styles.chainCard} depth="raised">
         <View style={styles.sampleTop}>
           <AppText variant="eyebrow" tone="accent">
-            A CHAIN
+            A CHAIN · 1 OF 3
           </AppText>
-          <AppText variant="base" tone="faint">
-            1 of 3
-          </AppText>
+          <TimerTag minutes={25} tone="assigned" />
         </View>
         <AppText variant="taskTitleSmall" style={styles.chainTitle}>
           Send the first draft.
@@ -470,6 +471,7 @@ function ReminderStep({
       <View
         style={[
           styles.notification,
+          squircle(20),
           { backgroundColor: colors.node, borderColor: colors.border },
         ]}
       >
@@ -591,7 +593,7 @@ const styles = StyleSheet.create({
   playDot: {
     width: 38,
     height: 38,
-    borderRadius: 19,
+    ...squircle(19),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -635,7 +637,7 @@ const styles = StyleSheet.create({
   howIcon: {
     width: 42,
     height: 42,
-    borderRadius: 14,
+    ...squircle(14),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -685,7 +687,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   suggestion: {
-    borderRadius: radii.pill,
+    ...squircle(radii.pill),
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 9,
@@ -706,13 +708,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 20,
     padding: 14,
   },
   notificationIcon: {
     width: 38,
     height: 38,
-    borderRadius: 12,
+    ...squircle(12),
     alignItems: 'center',
     justifyContent: 'center',
   },

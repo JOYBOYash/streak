@@ -1,10 +1,11 @@
 import { Tabs } from 'expo-router';
-import { Platform } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon } from '@/components/Icon';
+import { Icon, type IconName } from '@/components/Icon';
 import { useTheme } from '@/theme';
-import { fonts, motion } from '@/theme/tokens';
+import { depthStyle, squircle } from '@/theme/depth';
+import { fonts, motion, radii } from '@/theme/tokens';
 
 export default function TabsLayout() {
   const { colors, scheme } = useTheme();
@@ -21,7 +22,7 @@ export default function TabsLayout() {
           config: { duration: motion.tab },
         },
         sceneStyle: { backgroundColor: colors.bg },
-        tabBarActiveTintColor: colors.strong,
+        tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.faint,
         tabBarLabelPosition: 'below-icon',
         tabBarLabelStyle: {
@@ -30,8 +31,8 @@ export default function TabsLayout() {
           lineHeight: 14,
         },
         tabBarItemStyle: {
-          paddingTop: 5,
-          paddingBottom: 5,
+          paddingTop: 6,
+          paddingBottom: 6,
         },
         tabBarIconStyle: {
           marginBottom: 1,
@@ -42,26 +43,15 @@ export default function TabsLayout() {
           right: 16,
           bottom: Math.max(insets.bottom, 10) + 4,
           height: 70,
-          borderRadius: 30,
+          ...squircle(30),
           backgroundColor: colors.node,
-          borderTopColor: 'transparent',
-          borderTopWidth: 0,
+          borderColor: colors.border,
+          borderTopColor: colors.border,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderTopWidth: StyleSheet.hairlineWidth,
           paddingTop: 6,
           paddingBottom: 6,
-          ...(Platform.OS === 'web'
-            ? {
-                boxShadow:
-                  scheme === 'dark'
-                    ? '0 10px 20px rgba(0, 0, 0, 0.32)'
-                    : '0 10px 20px rgba(74, 70, 60, 0.13)',
-              }
-            : {
-                shadowColor: scheme === 'dark' ? '#000000' : '#4a463c',
-                shadowOpacity: scheme === 'dark' ? 0.32 : 0.13,
-                shadowRadius: 20,
-                shadowOffset: { width: 0, height: 10 },
-              }),
-          elevation: 10,
+          ...depthStyle(scheme, 'float'),
         },
       }}
     >
@@ -71,7 +61,7 @@ export default function TabsLayout() {
           title: 'Today',
           tabBarLabel: 'Today',
           tabBarIcon: ({ color, focused }) => (
-            <Icon name="today" size={focused ? 20 : 19} color={color as string} />
+            <TabIcon name="today" focused={focused} color={color as string} />
           ),
         }}
       />
@@ -81,7 +71,7 @@ export default function TabsLayout() {
           title: 'Streak',
           tabBarLabel: 'Streak',
           tabBarIcon: ({ color, focused }) => (
-            <Icon name="flame" size={focused ? 20 : 19} color={color as string} />
+            <TabIcon name="flame" focused={focused} color={color as string} />
           ),
         }}
       />
@@ -91,10 +81,43 @@ export default function TabsLayout() {
           title: 'Settings',
           tabBarLabel: 'Settings',
           tabBarIcon: ({ color, focused }) => (
-            <Icon name="settings" size={focused ? 20 : 19} color={color as string} />
+            <TabIcon name="settings" focused={focused} color={color as string} />
           ),
         }}
       />
     </Tabs>
   );
 }
+
+function TabIcon({
+  name,
+  focused,
+  color,
+}: {
+  name: IconName;
+  focused: boolean;
+  color: string;
+}) {
+  const { colors } = useTheme();
+
+  return (
+    <View
+      style={[
+        styles.iconPill,
+        focused && { backgroundColor: colors.accentSoft },
+      ]}
+    >
+      <Icon name={name} size={focused ? 19 : 18} color={focused ? colors.accent : color} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  iconPill: {
+    width: 42,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...squircle(radii.pill),
+  },
+});

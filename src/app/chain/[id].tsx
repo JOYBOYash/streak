@@ -8,13 +8,16 @@ import { Button, IconButton, TextButton } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { ConfirmSheet } from '@/components/ConfirmSheet';
 import { DeadlineLabel } from '@/components/DeadlineLabel';
+import { HeroMotif } from '@/components/HeroMotif';
 import { Icon } from '@/components/Icon';
 import { ProgressLine } from '@/components/ProgressLine';
+import { TimerTag } from '@/components/TimerTag';
 import { formatShortDate } from '@/lib/date';
 import { useHaptics } from '@/lib/haptics';
 import { chainProgress, chainTasksDone } from '@/lib/selectors';
 import { useStore } from '@/store';
 import { useTheme } from '@/theme';
+import { squircle } from '@/theme/depth';
 
 export default function ChainScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -89,7 +92,11 @@ export default function ChainScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.inner}>
-            <Card style={[styles.hero, active && { borderColor: colors.accent }]}>
+            <Card
+              style={[styles.hero, active && { borderColor: colors.accent }]}
+              depth="hero"
+              decor={<HeroMotif />}
+            >
               <View style={styles.heroTop}>
                 <View style={styles.statusRow}>
                   <View
@@ -144,9 +151,12 @@ export default function ChainScreen() {
               {!completed && next ? (
                 <>
                   <View style={[styles.nextBlock, { borderTopColor: colors.border }]}>
-                    <AppText variant="eyebrow" tone="faint">
-                      NEXT STEP
-                    </AppText>
+                    <View style={styles.nextTop}>
+                      <AppText variant="eyebrow" tone="faint">
+                        NEXT STEP
+                      </AppText>
+                      <TimerTag minutes={next.minutes} tone="assigned" />
+                    </View>
                     <AppText variant="taskTitleSmall" style={styles.nextTitle}>
                       {next.title}
                     </AppText>
@@ -156,7 +166,7 @@ export default function ChainScreen() {
                   <Button
                     label={active ? 'Focus next step' : 'Start chain'}
                     onPress={start}
-                    right={`${state.settings.lastDuration} min`}
+                    right={`${next.minutes ?? state.settings.lastDuration} min`}
                     style={styles.primary}
                   />
                 </>
@@ -215,7 +225,12 @@ export default function ChainScreen() {
                       >
                         {task.title}
                       </AppText>
-                      <DeadlineLabel deadline={task.deadline} style={styles.stepDeadline} />
+                      {task.deadline || task.minutes ? (
+                        <View style={styles.stepMeta}>
+                          <DeadlineLabel deadline={task.deadline} />
+                          <TimerTag minutes={task.minutes} tone={isNext ? 'assigned' : 'quiet'} />
+                        </View>
+                      ) : null}
                     </View>
 
                     {isNext ? (
@@ -378,6 +393,13 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
+  nextTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    minHeight: 26,
+  },
   nextTitle: {
     marginTop: 6,
   },
@@ -407,17 +429,20 @@ const styles = StyleSheet.create({
   stepMark: {
     width: 26,
     height: 26,
-    borderRadius: 13,
+    ...squircle(13),
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepText: {
     flex: 1,
-    gap: 2,
+    gap: 3,
   },
-  stepDeadline: {
-    marginTop: 2,
+  stepMeta: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
   },
   actions: {
     flexDirection: 'row',

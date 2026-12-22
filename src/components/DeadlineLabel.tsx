@@ -20,10 +20,10 @@ export function DeadlineLabel({
   const overdue = isOverdue(deadline);
   return (
     <View style={[styles.row, style]}>
-      <Icon name="clock" size={14} color={overdue ? colors.dim : colors.faint} />
+      <Icon name="clock" size={14} color={overdue ? colors.danger : colors.faint} />
       <AppText
-        variant="base"
-        tone={overdue ? 'dim' : 'faint'}
+        variant={overdue ? 'baseStrong' : 'base'}
+        tone={overdue ? 'danger' : 'faint'}
         numberOfLines={1}
         style={styles.text}
       >

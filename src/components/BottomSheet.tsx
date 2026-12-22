@@ -97,11 +97,7 @@ export function BottomSheet({
             },
           ]}
         >
-          <View
-            pointerEvents="none"
-            style={[styles.sheetHighlight, { backgroundColor: colors.borderStrong }]}
-          />
-          <View style={[styles.grabber, { backgroundColor: colors.borderStrong }]} />
+          <View style={[styles.grabber, { backgroundColor: colors.borderHover }]} />
           {title ? (
             <View style={styles.head}>
               <AppText variant="dialogTitle">{title}</AppText>
@@ -144,15 +140,6 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingHorizontal: 20,
     ...continuous,
-  },
-  sheetHighlight: {
-    position: 'absolute',
-    left: 28,
-    right: 28,
-    top: 0,
-    height: 1,
-    borderRadius: 1,
-    opacity: 0.45,
   },
   grabber: {
     width: 36,

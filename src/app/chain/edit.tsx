@@ -15,17 +15,24 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Button, IconButton, TextButton } from '@/components/Button';
 import { DeadlinePicker } from '@/components/DeadlinePicker';
 import { Icon } from '@/components/Icon';
-import { LineInput } from '@/components/LineInput';
+import { ListGroup, ListRow } from '@/components/List';
 import { PressableScale } from '@/components/PressableScale';
+import { SliderField } from '@/components/SliderField';
+import {
+  CHAIN_TEMPLATES,
+  plannedChainMinutes,
+  type ChainTemplate,
+} from '@/lib/chainTemplates';
 import { formatDeadlineQuiet } from '@/lib/deadline';
+import { plural } from '@/lib/format';
 import { useHaptics } from '@/lib/haptics';
 import { newId } from '@/lib/ids';
-import { SESSION_CAPTIONS, SESSION_LENGTHS } from '@/lib/practice';
+import { SESSION_MAX, SESSION_MIN, SESSION_STEP } from '@/lib/practice';
 import { useStore } from '@/store';
 import type { SessionLength } from '@/store/types';
 import { useTheme } from '@/theme';
-import { depthStyle, squircle } from '@/theme/depth';
-import { fonts, radii } from '@/theme/tokens';
+import { squircle } from '@/theme/depth';
+import { fonts } from '@/theme/tokens';
 
 type DraftStep = {
   key: string;
@@ -38,15 +45,20 @@ type DraftStep = {
 };
 
 export default function ChainEditorScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, title: initialTitleParam } = useLocalSearchParams<{
+    id?: string;
+    title?: string;
+  }>();
   const { state, actions } = useStore();
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const haptics = useHaptics();
 
   const chain = id ? state.chains.find((item) => item.id === id) ?? null : null;
   const isNew = !id;
 
-  const [title, setTitle] = useState(chain?.title ?? '');
+  const [title, setTitle] = useState(
+    chain?.title ?? (typeof initialTitleParam === 'string' ? initialTitleParam : ''),
+  );
   const [chainDeadline, setChainDeadline] = useState<number | null>(chain?.deadline ?? null);
   const [steps, setSteps] = useState<DraftStep[]>(() =>
     (chain?.tasks ?? []).map((task) => ({
@@ -59,6 +71,7 @@ export default function ChainEditorScreen() {
       completedAt: task.completedAt,
     })),
   );
+  const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [deadlineTarget, setDeadlineTarget] = useState<'chain' | string | null>(null);
   const [timerTarget, setTimerTarget] = useState<string | null>(null);
@@ -66,6 +79,7 @@ export default function ChainEditorScreen() {
 
   const filledSteps = steps.filter((step) => step.title.trim().length > 0);
   const stepCount = filledSteps.length + (draft.trim().length > 0 ? 1 : 0);
+  const totalMinutes = plannedChainMinutes(filledSteps);
   const canSave = title.trim().length > 0 && stepCount > 0 && !submitting;
 
   if (id && !chain) {
@@ -85,9 +99,28 @@ export default function ChainEditorScreen() {
     );
   }
 
+  function applyTemplate(template: ChainTemplate) {
+    haptics.soft();
+    setActiveTemplateId(template.id);
+    setTitle(template.title);
+    setSteps(
+      template.steps.map((item) => ({
+        key: newId('draft'),
+        id: null,
+        title: item.title,
+        deadline: null,
+        minutes: item.minutes,
+        done: false,
+        completedAt: null,
+      })),
+    );
+    setDraft('');
+  }
+
   function addStep() {
     const text = draft.trim();
     if (!text) return;
+    setActiveTemplateId(null);
     setSteps((current) => [
       ...current,
       {
@@ -111,6 +144,8 @@ export default function ChainEditorScreen() {
   }
 
   function removeStep(key: string) {
+    if (timerTarget === key) setTimerTarget(null);
+    if (deadlineTarget === key) setDeadlineTarget(null);
     setSteps((current) => current.filter((step) => step.key !== key));
     haptics.light();
   }
@@ -137,12 +172,6 @@ export default function ChainEditorScreen() {
     if (deadlineTarget) {
       updateStep(deadlineTarget, { deadline: value });
     }
-  }
-
-  function changeTimer(value: SessionLength | null) {
-    if (!timerTarget) return;
-    updateStep(timerTarget, { minutes: value });
-    haptics.select();
   }
 
   function save() {
@@ -196,9 +225,12 @@ export default function ChainEditorScreen() {
       ? steps.find((step) => step.key === deadlineTarget) ?? null
       : null;
   const editingValue = deadlineTarget === 'chain' ? chainDeadline : editingStep?.deadline ?? null;
-  const timerStep = timerTarget
+  const editingTimerStep = timerTarget
     ? steps.find((step) => step.key === timerTarget) ?? null
     : null;
+  const timerValue = editingTimerStep
+    ? editingTimerStep.minutes ?? state.settings.lastDuration
+    : state.settings.lastDuration;
 
   return (
     <SafeAreaView
@@ -211,10 +243,10 @@ export default function ChainEditorScreen() {
       >
         <View style={styles.topBar}>
           <IconButton name="close" onPress={() => router.back()} label="Close" />
-          <AppText variant="base" tone="muted">
+          <AppText variant="body" tone="muted">
             {isNew ? 'New chain' : 'Edit chain'}
           </AppText>
-          <TextButton label="Save" onPress={save} disabled={!canSave} />
+          <View style={styles.topSpacer} />
         </View>
 
         <ScrollView
@@ -224,210 +256,249 @@ export default function ChainEditorScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.inner}>
-            <LineInput
-              variant="title"
-              value={title}
-              onChangeText={(value) => setTitle(value.replace(/\n/g, ' '))}
-              placeholder="Name the chain"
-              autoFocus={isNew}
-              maxLength={80}
-              accessibilityLabel="Chain title"
-              style={styles.titleInput}
-            />
+            {isNew ? (
+              <ListGroup title="Start from" style={styles.firstGroup}>
+                {CHAIN_TEMPLATES.map((template, index) => {
+                  const selected = activeTemplateId === template.id;
+                  const minutes = plannedChainMinutes(template.steps);
+                  const meta = `${template.steps.length} ${plural(template.steps.length, 'step')}${
+                    minutes > 0 ? ` · ${minutes} min` : ''
+                  }`;
+                  return (
+                    <ListRow
+                      key={template.id}
+                      icon={template.icon}
+                      label={template.title}
+                      value={meta}
+                      right={
+                        selected ? (
+                          <Icon name="check" size={18} color={colors.strong} strokeWidth={2} />
+                        ) : undefined
+                      }
+                      onPress={() => applyTemplate(template)}
+                      last={index === CHAIN_TEMPLATES.length - 1}
+                    />
+                  );
+                })}
+              </ListGroup>
+            ) : null}
 
-            <PressableScale
-              onPress={() => {
-                haptics.select();
-                setDeadlineTarget('chain');
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Chain deadline"
-              style={[
-                styles.deadlineRow,
-                squircle(radii.card),
-                depthStyle(scheme, 'card'),
-                { backgroundColor: colors.node, borderColor: colors.border },
-              ]}
-              pressedStyle={styles.pressed}
-            >
-              <Icon name="calendar" size={18} color={colors.faint} />
-              <View style={styles.deadlineText}>
-                <AppText variant="cardTitle">Chain deadline</AppText>
-                <AppText variant="base" tone="faint" style={styles.deadlineValue}>
-                  {chainDeadline ? formatDeadlineQuiet(chainDeadline) : 'No deadline'}
-                </AppText>
+            <ListGroup title="Chain" style={isNew ? styles.group : styles.firstGroup}>
+              <View
+                style={[
+                  styles.titleRow,
+                  { borderBottomColor: colors.border },
+                ]}
+              >
+                <TextInput
+                  value={title}
+                  onChangeText={(value) => {
+                    setActiveTemplateId(null);
+                    setTitle(value.replace(/\n/g, ' '));
+                  }}
+                  placeholder="Name your chain"
+                  placeholderTextColor={colors.faint}
+                  selectionColor={colors.accent}
+                  cursorColor={colors.accent}
+                  maxLength={80}
+                  autoFocus={isNew && !initialTitleParam}
+                  accessibilityLabel="Chain title"
+                  style={[styles.titleInput, { color: colors.strong }]}
+                />
               </View>
-              <Icon name="chevronRight" size={16} color={colors.faint} />
-            </PressableScale>
+              <ListRow
+                icon="calendar"
+                label="Due"
+                value={chainDeadline ? formatDeadlineQuiet(chainDeadline) : 'None'}
+                onPress={() => {
+                  haptics.select();
+                  setDeadlineTarget('chain');
+                }}
+                showChevron
+                last
+              />
+            </ListGroup>
 
-            <View style={styles.stepsHead}>
-              <AppText variant="section">Steps</AppText>
+            <View style={styles.sectionHead}>
+              <AppText variant="eyebrow" tone="faint">
+                STEPS
+              </AppText>
               {stepCount > 0 ? (
                 <AppText variant="base" tone="faint">
-                  {stepCount}
+                  {stepCount} {plural(stepCount, 'step')}
+                  {totalMinutes > 0 ? ` · ${totalMinutes} min` : ''}
                 </AppText>
               ) : null}
             </View>
-            <AppText variant="base" tone="muted" style={styles.stepsCopy}>
-              In order. One step shows at a time. Give a step its own timer if it needs
-              longer or shorter.
-            </AppText>
 
-            {steps.map((step, index) => (
-              <View
-                key={step.key}
-                style={[
-                  styles.stepCard,
-                  squircle(radii.card),
-                  { backgroundColor: colors.node, borderColor: colors.border },
-                ]}
-              >
-                <View style={styles.stepTop}>
+            {steps.length > 0 ? (
+              <ListGroup>
+                {steps.map((step, index) => (
                   <View
+                    key={step.key}
                     style={[
-                      styles.stepIndex,
-                      {
-                        borderColor: step.done ? colors.accent : colors.borderStrong,
-                        backgroundColor: step.done ? colors.accentSoft : 'transparent',
+                      styles.stepRow,
+                      index < steps.length - 1 && {
+                        borderBottomWidth: StyleSheet.hairlineWidth,
+                        borderBottomColor: colors.border,
                       },
                     ]}
                   >
-                    {step.done ? (
-                      <Icon name="check" size={11} color={colors.accent} strokeWidth={2} />
-                    ) : (
-                      <AppText variant="base" tone="faint">
-                        {index + 1}
-                      </AppText>
-                    )}
-                  </View>
-                  <TextInput
-                    value={step.title}
-                    onChangeText={(value) =>
-                      updateStep(step.key, { title: value.replace(/\n/g, ' ') })
-                    }
-                    placeholder="The step"
-                    placeholderTextColor={colors.faint}
-                    selectionColor={colors.accent}
-                    cursorColor={colors.accent}
-                    multiline
-                    maxLength={120}
-                    accessibilityLabel={`Step ${index + 1}`}
-                    style={[styles.stepInput, { color: step.done ? colors.dim : colors.strong }]}
-                  />
-                  <PressableScale
-                    onPress={() => removeStep(step.key)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Remove ${step.title || `step ${index + 1}`}`}
-                    style={styles.remove}
-                    pressedStyle={styles.pressed}
-                    scaleTo={0.88}
-                  >
-                    <Icon name="close" size={14} color={colors.faint} />
-                  </PressableScale>
-                </View>
+                    <View style={styles.stepTop}>
+                      <View
+                        style={[
+                          styles.stepNumber,
+                          squircle(8),
+                          {
+                            borderColor: step.done ? colors.strong : colors.borderStrong,
+                            backgroundColor: step.done ? colors.strong : 'transparent',
+                          },
+                        ]}
+                      >
+                        {step.done ? (
+                          <Icon name="check" size={12} color={colors.bg} strokeWidth={2.4} />
+                        ) : (
+                          <AppText variant="baseStrong" tone="faint">
+                            {index + 1}
+                          </AppText>
+                        )}
+                      </View>
 
-                <View style={[styles.stepBottom, { borderTopColor: colors.border }]}>
-                  <View style={styles.stepMeta}>
-                    <PressableScale
-                      onPress={() => {
-                        haptics.select();
-                        setTimerTarget(null);
-                        setDeadlineTarget(step.key);
-                      }}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Deadline for ${step.title || `step ${index + 1}`}`}
-                      style={styles.stepDeadline}
-                      pressedStyle={styles.pressed}
-                      scaleTo={0.96}
-                    >
-                      <Icon name="clock" size={14} color={colors.faint} />
-                      <AppText variant="base" tone="faint" numberOfLines={1}>
-                        {step.deadline ? formatDeadlineQuiet(step.deadline) : 'Add deadline'}
-                      </AppText>
-                    </PressableScale>
+                      <TextInput
+                        value={step.title}
+                        onChangeText={(value) =>
+                          updateStep(step.key, { title: value.replace(/\n/g, ' ') })
+                        }
+                        placeholder={`Step ${index + 1}`}
+                        placeholderTextColor={colors.faint}
+                        selectionColor={colors.accent}
+                        cursorColor={colors.accent}
+                        multiline
+                        maxLength={120}
+                        accessibilityLabel={`Step ${index + 1}`}
+                        style={[
+                          styles.stepInput,
+                          { color: step.done ? colors.dim : colors.strong },
+                        ]}
+                      />
 
-                    <PressableScale
-                      onPress={() => {
-                        haptics.select();
-                        setDeadlineTarget(null);
-                        setTimerTarget(step.key);
-                      }}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Timer for ${step.title || `step ${index + 1}`}`}
-                      style={[
-                        styles.stepTimer,
-                        step.minutes
-                          ? { backgroundColor: colors.accentSoft, borderColor: colors.accentSoft }
-                          : { borderColor: colors.border },
-                      ]}
-                      pressedStyle={styles.pressed}
-                      scaleTo={0.96}
-                    >
-                      <Icon
-                        name="timer"
-                        size={13}
-                        color={step.minutes ? colors.accent : colors.faint}
-                      />
-                      <AppText variant="baseStrong" tone={step.minutes ? 'accent' : 'faint'}>
-                        {step.minutes ? `${step.minutes} min` : 'Timer'}
-                      </AppText>
-                    </PressableScale>
-                  </View>
+                      <PressableScale
+                        onPress={() => removeStep(step.key)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove ${step.title || `step ${index + 1}`}`}
+                        style={styles.remove}
+                        pressedStyle={styles.pressed}
+                        scaleTo={0.9}
+                      >
+                        <Icon name="close" size={15} color={colors.faint} />
+                      </PressableScale>
+                    </View>
 
-                  <View style={styles.moveRow}>
-                    {index > 0 ? (
-                      <IconButton
-                        name="arrowUp"
-                        onPress={() => moveStep(step.key, -1)}
-                        label="Move up"
-                        size={40}
-                        iconSize={14}
-                        bordered={false}
-                      />
-                    ) : (
-                      <View style={styles.moveSpacer} />
-                    )}
-                    {index < steps.length - 1 ? (
-                      <IconButton
-                        name="arrowDown"
-                        onPress={() => moveStep(step.key, 1)}
-                        label="Move down"
-                        size={40}
-                        iconSize={14}
-                        bordered={false}
-                      />
-                    ) : (
-                      <View style={styles.moveSpacer} />
-                    )}
+                    <View style={styles.stepMeta}>
+                      <PressableScale
+                        onPress={() => {
+                          haptics.select();
+                          setTimerTarget(step.key);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Timer for ${step.title || `step ${index + 1}`}: ${
+                          step.minutes
+                            ? `${step.minutes} minutes`
+                            : `default ${state.settings.lastDuration} minutes`
+                        }`}
+                        style={styles.metaButton}
+                        pressedStyle={styles.pressed}
+                        scaleTo={0.97}
+                      >
+                        <Icon
+                          name="clock"
+                          size={13}
+                          color={step.minutes ? colors.strong : colors.faint}
+                          strokeWidth={1.8}
+                        />
+                        <AppText variant="base" tone={step.minutes ? 'strong' : 'faint'}>
+                          {step.minutes
+                            ? `${step.minutes} min`
+                            : `${state.settings.lastDuration} min default`}
+                        </AppText>
+                      </PressableScale>
+
+                      <PressableScale
+                        onPress={() => {
+                          haptics.select();
+                          setDeadlineTarget(step.key);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Due date for ${step.title || `step ${index + 1}`}`}
+                        style={styles.metaButton}
+                        pressedStyle={styles.pressed}
+                        scaleTo={0.97}
+                      >
+                        <Icon
+                          name="calendar"
+                          size={13}
+                          color={step.deadline ? colors.strong : colors.faint}
+                          strokeWidth={1.8}
+                        />
+                        <AppText variant="base" tone={step.deadline ? 'strong' : 'faint'}>
+                          {step.deadline ? formatDeadlineQuiet(step.deadline) : 'Due'}
+                        </AppText>
+                      </PressableScale>
+
+                      <View style={styles.metaSpacer} />
+
+                      {steps.length > 1 ? (
+                        <View style={styles.moveRow}>
+                          {index > 0 ? (
+                            <IconButton
+                              name="arrowUp"
+                              onPress={() => moveStep(step.key, -1)}
+                              label="Move step up"
+                              size={28}
+                              iconSize={13}
+                            />
+                          ) : null}
+                          {index < steps.length - 1 ? (
+                            <IconButton
+                              name="arrowDown"
+                              onPress={() => moveStep(step.key, 1)}
+                              label="Move step down"
+                              size={28}
+                              iconSize={13}
+                            />
+                          ) : null}
+                        </View>
+                      ) : null}
+                    </View>
                   </View>
-                </View>
+                ))}
+              </ListGroup>
+            ) : null}
+
+            <ListGroup style={styles.addGroup}>
+              <View style={styles.addRow}>
+                <Icon name="plus" size={16} color={colors.faint} strokeWidth={1.8} />
+                <TextInput
+                  value={draft}
+                  onChangeText={setDraft}
+                  placeholder={steps.length === 0 ? 'Add first step' : 'Add step'}
+                  placeholderTextColor={colors.faint}
+                  selectionColor={colors.accent}
+                  cursorColor={colors.accent}
+                  returnKeyType="done"
+                  onSubmitEditing={addStep}
+                  maxLength={120}
+                  accessibilityLabel="New step"
+                  style={[styles.addInput, { color: colors.strong }]}
+                />
+                {draft.trim().length > 0 ? (
+                  <TextButton label="Add" onPress={addStep} />
+                ) : null}
               </View>
-            ))}
-
-            <View style={[styles.addCard, { borderColor: colors.borderStrong }]}>
-              <View style={[styles.addCircle, { borderColor: colors.borderStrong }]}>
-                <Icon name="plus" size={12} color={colors.muted} />
-              </View>
-              <TextInput
-                value={draft}
-                onChangeText={setDraft}
-                placeholder="Add a step"
-                placeholderTextColor={colors.faint}
-                selectionColor={colors.accent}
-                cursorColor={colors.accent}
-                returnKeyType="done"
-                onSubmitEditing={addStep}
-                maxLength={120}
-                style={[styles.addInput, { color: colors.strong }]}
-                accessibilityLabel="New step"
-              />
-              {draft.trim().length > 0 ? (
-                <TextButton label="Add" onPress={addStep} />
-              ) : null}
-            </View>
+            </ListGroup>
 
             <Button
-              label={isNew ? 'Create chain' : 'Save chain'}
+              label={isNew ? 'Create chain' : 'Save changes'}
               onPress={save}
               disabled={!canSave}
               style={styles.save}
@@ -439,13 +510,13 @@ export default function ChainEditorScreen() {
       <BottomSheet
         visible={deadlineTarget !== null}
         onClose={() => setDeadlineTarget(null)}
-        title={deadlineTarget === 'chain' ? 'Chain deadline' : 'Step deadline'}
+        title="Due date"
       >
         <DeadlinePicker value={editingValue} onChange={changeDeadline} />
         <Button
           label="Done"
           onPress={() => setDeadlineTarget(null)}
-          style={styles.deadlineDone}
+          style={styles.sheetDone}
         />
       </BottomSheet>
 
@@ -453,77 +524,40 @@ export default function ChainEditorScreen() {
         visible={timerTarget !== null}
         onClose={() => setTimerTarget(null)}
         title="Step timer"
-        description={timerStep?.title}
-        scroll
       >
-        <View style={styles.timerOptions}>
-          <TimerOption
-            title="Use session default"
-            caption={`Follows your last-used length (${state.settings.lastDuration} min).`}
-            selected={!timerStep?.minutes}
-            onPress={() => changeTimer(null)}
-          />
-          {SESSION_LENGTHS.map((value) => (
-            <TimerOption
-              key={value}
-              title={`${value} min`}
-              caption={SESSION_CAPTIONS[value]}
-              selected={timerStep?.minutes === value}
-              onPress={() => changeTimer(value)}
+        {editingTimerStep ? (
+          <>
+            <SliderField
+              label="Focus time"
+              value={timerValue}
+              min={SESSION_MIN}
+              max={SESSION_MAX}
+              step={SESSION_STEP}
+              formatValue={(value) => `${value} min`}
+              minLabel={`${SESSION_MIN} min`}
+              maxLabel={`${SESSION_MAX} min`}
+              accessibilityLabel="Step timer length"
+              onChange={(value) => updateStep(editingTimerStep.key, { minutes: value })}
             />
-          ))}
-        </View>
-        <Button label="Done" onPress={() => setTimerTarget(null)} style={styles.deadlineDone} />
+            <View style={styles.timerFoot}>
+              <TextButton
+                label={`Use default (${state.settings.lastDuration} min)`}
+                tone="muted"
+                onPress={() => {
+                  haptics.select();
+                  updateStep(editingTimerStep.key, { minutes: null });
+                }}
+              />
+            </View>
+            <Button
+              label="Done"
+              onPress={() => setTimerTarget(null)}
+              style={styles.sheetDone}
+            />
+          </>
+        ) : null}
       </BottomSheet>
     </SafeAreaView>
-  );
-}
-
-function TimerOption({
-  title,
-  caption,
-  selected,
-  onPress,
-}: {
-  title: string;
-  caption: string;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  const { colors, scheme } = useTheme();
-
-  return (
-    <PressableScale
-      onPress={onPress}
-      accessibilityRole="radio"
-      accessibilityState={{ selected }}
-      accessibilityLabel={`${title}. ${caption}`}
-      style={[
-        styles.timerOption,
-        squircle(radii.card),
-        depthStyle(scheme, selected ? 'raised' : 'card'),
-        {
-          backgroundColor: selected ? colors.accentSoft : colors.panel,
-          borderColor: selected ? colors.accent : colors.border,
-        },
-      ]}
-      pressedStyle={styles.pressed}
-      scaleTo={0.98}
-    >
-      <View style={styles.timerOptionText}>
-        <AppText variant="bodyStrong" tone={selected ? 'accent' : 'strong'}>
-          {title}
-        </AppText>
-        <AppText variant="base" tone="faint">
-          {caption}
-        </AppText>
-      </View>
-      {selected ? (
-        <View style={[styles.timerCheck, { backgroundColor: colors.accent }]}>
-          <Icon name="check" size={12} color={colors.onAccent} strokeWidth={2.2} />
-        </View>
-      ) : null}
-    </PressableScale>
   );
 }
 
@@ -542,8 +576,11 @@ const styles = StyleSheet.create({
     paddingTop: 4,
     minHeight: 48,
   },
+  topSpacer: {
+    width: 40,
+  },
   scroll: {
-    paddingHorizontal: 22,
+    paddingHorizontal: 20,
     paddingBottom: 48,
   },
   inner: {
@@ -551,51 +588,54 @@ const styles = StyleSheet.create({
     maxWidth: 560,
     alignSelf: 'center',
   },
+  firstGroup: {
+    marginTop: 12,
+  },
+  group: {
+    marginTop: 22,
+  },
+  titleRow: {
+    minHeight: 56,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   titleInput: {
-    marginTop: 24,
+    outlineStyle: 'solid',
+    outlineWidth: 0,
+    fontFamily: fonts.serif,
+    fontSize: 25,
+    lineHeight: 31,
+    letterSpacing: -0.3,
+    paddingVertical: 12,
+    paddingHorizontal: 0,
+    includeFontPadding: false,
   },
-  deadlineRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 62,
-    borderWidth: 1,
-    borderRadius: radii.card,
-    paddingHorizontal: 14,
-    marginTop: 18,
-  },
-  deadlineText: {
-    flex: 1,
-    gap: 1,
-  },
-  deadlineValue: {
-    marginTop: 1,
-  },
-  stepsHead: {
+  sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 34,
-    minHeight: 28,
+    gap: 12,
+    marginTop: 24,
+    marginBottom: 8,
+    paddingHorizontal: 4,
+    minHeight: 22,
   },
-  stepsCopy: {
-    marginTop: 3,
-  },
-  stepCard: {
-    borderWidth: 1,
-    padding: 12,
-    marginTop: 10,
+  stepRow: {
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 8,
   },
   stepTop: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 10,
   },
-  stepIndex: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1,
+  stepNumber: {
+    width: 26,
+    height: 26,
+    marginTop: 3,
+    borderWidth: 1.25,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -603,106 +643,54 @@ const styles = StyleSheet.create({
     flex: 1,
     outlineStyle: 'solid',
     outlineWidth: 0,
-    fontFamily: fonts.regular,
+    fontFamily: fonts.medium,
     fontSize: 15.5,
     lineHeight: 22,
-    minHeight: 40,
-    paddingTop: 9,
-    paddingBottom: 5,
+    minHeight: 32,
+    paddingTop: 5,
+    paddingBottom: 3,
     paddingHorizontal: 0,
     textAlignVertical: 'top',
     includeFontPadding: false,
   },
   remove: {
-    width: 40,
-    height: 40,
-    alignItems: 'flex-end',
+    width: 32,
+    height: 32,
+    alignItems: 'center',
     justifyContent: 'center',
   },
-  stepBottom: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    marginTop: 4,
-    paddingTop: 6,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
   stepMeta: {
-    flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: 6,
+    marginTop: 2,
+    marginLeft: 36,
+    minHeight: 30,
   },
-  stepDeadline: {
-    flexShrink: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    minHeight: 40,
-    paddingRight: 4,
-  },
-  stepTimer: {
+  metaButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     minHeight: 30,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderWidth: 1,
-    ...squircle(999),
+    paddingRight: 8,
   },
-  timerOptions: {
-    gap: 8,
-    marginTop: 14,
-  },
-  timerOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 64,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  timerOptionText: {
+  metaSpacer: {
     flex: 1,
-    gap: 2,
-  },
-  timerCheck: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   moveRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  moveSpacer: {
-    width: 40,
-    height: 40,
+  addGroup: {
+    marginTop: 10,
   },
-  addCard: {
+  addRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minHeight: 54,
-    marginTop: 10,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderRadius: radii.card,
-    paddingHorizontal: 12,
-  },
-  addCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 10,
+    minHeight: 52,
+    paddingHorizontal: 16,
   },
   addInput: {
     flex: 1,
@@ -711,16 +699,20 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: 15.5,
     lineHeight: 22,
-    paddingVertical: 12,
+    paddingVertical: 14,
     paddingHorizontal: 0,
     includeFontPadding: false,
   },
   save: {
-    marginTop: 30,
+    marginTop: 28,
   },
-  deadlineDone: {
+  sheetDone: {
     marginTop: 20,
     marginBottom: 4,
+  },
+  timerFoot: {
+    alignItems: 'center',
+    marginTop: 10,
   },
   missing: {
     flex: 1,
@@ -733,6 +725,6 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   pressed: {
-    opacity: 0.55,
+    opacity: 0.6,
   },
 });

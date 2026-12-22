@@ -15,6 +15,7 @@ import { Platform } from 'react-native';
 const CHANNEL_ID = 'reminders';
 const MORNING_KIND = 'streak-morning';
 const EVENING_KIND = 'streak-evening';
+const SESSION_END_ID = 'streak-session-end';
 const REMINDER_KINDS = new Set([MORNING_KIND, EVENING_KIND, 'daily-streak-reminder']);
 
 export type ReminderPlan = {
@@ -54,13 +55,13 @@ async function ensureChannel() {
   if (Platform.OS !== 'android') return;
   await setNotificationChannelAsync(CHANNEL_ID, {
     name: 'Reminders',
-    description: 'A gentle nudge to begin, and a save for the streak.',
+    description: 'Daily start and evening goal reminders.',
     importance: AndroidImportance.DEFAULT,
     sound: 'default',
     showBadge: false,
     enableVibrate: true,
     vibrationPattern: [0, 180, 120, 180],
-    lightColor: '#2d7a52',
+    lightColor: '#8e8e8e',
   });
 }
 
@@ -113,24 +114,24 @@ function morningContent(plan: ReminderPlan['morning']) {
     const chain = plan.chainTitle ? `${truncate(plan.chainTitle, 34)} · ` : '';
     return {
       title: `Next: ${truncate(plan.stepTitle, 46)}`,
-      body: `${chain}${plan.sessionMinutes} quiet minutes. That is enough.`,
+      body: `${chain}${plan.sessionMinutes} min timer ready.`,
     };
   }
 
   return {
-    title: plan.streak > 1 ? `${plan.streak} days kept.` : 'One thing is enough.',
+    title: plan.streak > 1 ? `${plan.streak}-day streak.` : 'Time to start.',
     body:
       plan.streak > 1
-        ? 'Pick the smallest next step. A short session keeps the chain alive.'
-        : 'Pick the smallest next step. A few focused minutes starts the day.',
+        ? 'Pick one task to keep the streak.'
+        : 'Pick one task and start the timer.',
   };
 }
 
 function eveningContent(plan: ReminderPlan['evening']) {
   const minutes = Math.max(1, plan.minutesLeft);
   return {
-    title: plan.streak > 1 ? `Keep the ${plan.streak} days.` : 'Keep the day.',
-    body: `You are ${minutes} min from today’s goal. One short session is enough.`,
+    title: plan.streak > 1 ? `Keep your ${plan.streak}-day streak.` : 'Goal still open.',
+    body: `${minutes} min left today.`,
   };
 }
 
@@ -161,24 +162,87 @@ export async function syncReminders(plan: ReminderPlan) {
       });
     }
 
-    if (plan.evening.enabled && !plan.evening.goalMet) {
+    if (plan.evening.enabled) {
       const content = eveningContent(plan.evening);
-      await scheduleNotificationAsync({
-        identifier: EVENING_KIND,
-        content: {
-          ...content,
-          sound: 'default',
-          data: { kind: EVENING_KIND, screen: 'today' },
-        },
-        trigger: {
-          type: SchedulableTriggerInputTypes.DAILY,
-          hour: plan.evening.hour,
-          minute: plan.evening.minute,
-          channelId,
-        },
-      });
+      if (plan.evening.goalMet) {
+        // Schedule starting tomorrow so completing today's goal doesn't silence tomorrow.
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        tomorrow.setHours(plan.evening.hour, plan.evening.minute, 0, 0);
+        await scheduleNotificationAsync({
+          identifier: EVENING_KIND,
+          content: {
+            title:
+              plan.evening.streak > 1
+                ? `Keep your ${plan.evening.streak}-day streak.`
+                : 'Goal still open.',
+            body: `${plan.evening.goalMinutes} min goal today.`,
+            sound: 'default',
+            data: { kind: EVENING_KIND, screen: 'today' },
+          },
+          trigger: {
+            type: SchedulableTriggerInputTypes.DATE,
+            date: tomorrow,
+            channelId,
+          },
+        });
+      } else {
+        await scheduleNotificationAsync({
+          identifier: EVENING_KIND,
+          content: {
+            ...content,
+            sound: 'default',
+            data: { kind: EVENING_KIND, screen: 'today' },
+          },
+          trigger: {
+            type: SchedulableTriggerInputTypes.DAILY,
+            hour: plan.evening.hour,
+            minute: plan.evening.minute,
+            channelId,
+          },
+        });
+      }
     }
   } catch {
     // Permission can be missing, or notifications can be unavailable on this device.
+  }
+}
+
+export async function cancelSessionEndNotification() {
+  if (Platform.OS === 'web') return;
+  try {
+    await cancelScheduledNotificationAsync(SESSION_END_ID);
+  } catch {
+    // Nothing scheduled.
+  }
+}
+
+export async function scheduleSessionEndNotification(
+  title: string,
+  secondsFromNow: number,
+) {
+  if (Platform.OS === 'web') return;
+  if (secondsFromNow < 2) return;
+  try {
+    await ensureChannel();
+    await cancelSessionEndNotification();
+    const channelId = Platform.OS === 'android' ? CHANNEL_ID : undefined;
+    const fireAt = Date.now() + Math.round(secondsFromNow * 1000);
+    await scheduleNotificationAsync({
+      identifier: SESSION_END_ID,
+      content: {
+        title: "Time's up",
+        body: `${truncate(title, 52)} — add time or mark done.`,
+        sound: 'default',
+        data: { kind: SESSION_END_ID, screen: 'focus' },
+      },
+      trigger: {
+        type: SchedulableTriggerInputTypes.DATE,
+        date: fireAt,
+        channelId,
+      },
+    });
+  } catch {
+    // Permission may not be granted; in-app timer still works.
   }
 }

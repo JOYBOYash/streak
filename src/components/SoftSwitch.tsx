@@ -12,7 +12,7 @@ export function SoftSwitch({
   onChange: (value: boolean) => void;
   label: string;
 }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const [progress] = useState(() => new Animated.Value(value ? 1 : 0));
 
   useEffect(() => {
@@ -37,12 +37,16 @@ export function SoftSwitch({
       hitSlop={8}
       style={styles.target}
     >
-      <View style={[styles.track, { backgroundColor: value ? colors.accent : colors.border }]}>
+      <View style={[styles.track, { backgroundColor: value ? colors.accent : colors.borderStrong }]}>
         <Animated.View
           style={[
             styles.thumb,
             {
-              backgroundColor: value ? colors.onAccent : colors.muted,
+              backgroundColor: value
+                ? colors.onAccent
+                : scheme === 'dark'
+                  ? colors.muted
+                  : colors.node,
               transform: [{ translateX }],
             },
           ]}

@@ -13,12 +13,11 @@ import { AppText } from '@/components/AppText';
 import { Button, IconButton, TextButton } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { FadeUp } from '@/components/FadeUp';
-import { HeroMotif } from '@/components/HeroMotif';
-import { Icon } from '@/components/Icon';
 import { LineInput } from '@/components/LineInput';
+import { ListGroup, ListRow } from '@/components/List';
 import { PressableScale } from '@/components/PressableScale';
+import { ProgressLine } from '@/components/ProgressLine';
 import { SoftSwitch } from '@/components/SoftSwitch';
-import { TimerTag } from '@/components/TimerTag';
 import { formatTimeOfDay } from '@/lib/date';
 import { useHaptics } from '@/lib/haptics';
 import { ensureNotificationPermission } from '@/lib/notifications';
@@ -28,8 +27,13 @@ import { useTheme } from '@/theme';
 import { squircle } from '@/theme/depth';
 import { radii } from '@/theme/tokens';
 
-const STEP_COUNT = 4;
-const SUGGESTIONS = ['Write the first sentence', 'Open the application', 'Clear the desk'];
+const STEP_COUNT = 3;
+const SUGGESTIONS = [
+  'Finish homework',
+  'Clean my desk',
+  'Read a chapter',
+  'Reply to messages',
+];
 
 export default function WelcomeScreen() {
   const { actions } = useStore();
@@ -43,7 +47,7 @@ export default function WelcomeScreen() {
   const [requesting, setRequesting] = useState(false);
   const committed = useRef(false);
 
-  const canContinue = step !== 2 || title.trim().length > 0;
+  const canContinue = step !== 1 || title.trim().length > 0;
 
   function goTo(next: number) {
     haptics.select();
@@ -81,7 +85,7 @@ export default function WelcomeScreen() {
     setRequesting(false);
     Alert.alert(
       'Reminders are off',
-      'You can turn them on any time in Settings.',
+      'Turn them on anytime in Settings.',
       [{ text: 'Continue', onPress: () => finish() }],
       { cancelable: false },
     );
@@ -91,25 +95,19 @@ export default function WelcomeScreen() {
 
   const primaryLabel =
     step === 0
-      ? 'Show me how'
+      ? 'Continue'
       : step === 1
-        ? 'Name my first thing'
-        : step === 2
-          ? 'Continue'
-          : requesting
-            ? 'Asking…'
-            : wantsReminders
-              ? 'Turn on reminders'
-              : 'Finish';
+        ? 'Next'
+        : requesting
+          ? 'Asking…'
+          : wantsReminders
+            ? 'Turn on & begin'
+            : 'Begin';
 
   function onPrimary() {
-    if (step < 2) {
-      goTo(step + 1);
-      return;
-    }
-    if (step === 2) {
+    if (step < STEP_COUNT - 1) {
       if (!canContinue) return;
-      goTo(3);
+      goTo(step + 1);
       return;
     }
     if (!wantsReminders) {
@@ -131,28 +129,27 @@ export default function WelcomeScreen() {
               name="arrowLeft"
               label="Back"
               size={38}
-              iconSize={17}
-              bordered={false}
+              iconSize={18}
               onPress={() => goTo(step - 1)}
             />
           ) : (
-            <AppText variant="eyebrow" tone="accent">
+            <AppText variant="eyebrow" tone="faint" style={styles.brand}>
               STREAK
             </AppText>
           )}
 
-          <View style={styles.progressRow} accessibilityRole="progressbar">
-            {Array.from({ length: STEP_COUNT }, (_, index) => (
+          <View style={styles.progressWrap} accessibilityRole="progressbar">
+            <View style={[styles.progressTrack, { backgroundColor: colors.tile }]}>
               <View
-                key={index}
                 style={[
-                  styles.progressBar,
+                  styles.progressFill,
                   {
-                    backgroundColor: index <= step ? colors.accent : colors.border,
+                    backgroundColor: colors.strong,
+                    width: `${((step + 1) / STEP_COUNT) * 100}%`,
                   },
                 ]}
               />
-            ))}
+            </View>
           </View>
 
           {step < STEP_COUNT - 1 ? (
@@ -174,12 +171,12 @@ export default function WelcomeScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <FadeUp key={step} style={styles.step}>
-            {step === 0 ? <HeroStep /> : null}
-            {step === 1 ? <HowStep /> : null}
-            {step === 2 ? <NameStep title={title} onChange={setTitle} onDone={onPrimary} /> : null}
-            {step === 3 ? (
+            {step === 0 ? <IntroStep /> : null}
+            {step === 1 ? (
+              <NameStep title={title} onChange={setTitle} onDone={onPrimary} />
+            ) : null}
+            {step === 2 ? (
               <ReminderStep
-                title={title}
                 morning={morning}
                 evening={evening}
                 onMorning={setMorning}
@@ -199,9 +196,9 @@ export default function WelcomeScreen() {
             onPress={onPrimary}
             disabled={!canContinue || requesting}
           />
-          {step === 3 ? (
+          {step === STEP_COUNT - 1 ? (
             <TextButton
-              label="Not now"
+              label="Skip reminders"
               tone="muted"
               onPress={() => finish()}
               disabled={requesting}
@@ -214,140 +211,75 @@ export default function WelcomeScreen() {
   );
 }
 
-function HeroStep() {
+function IntroStep() {
   const { colors } = useTheme();
 
   return (
     <View>
-      <AppText variant="hero" style={styles.heroTitle}>
-        Do one thing.{'\n'}Keep the day.
-      </AppText>
-      <AppText variant="body" tone="muted" style={styles.heroCopy}>
-        Streak holds the next small step, times a quiet session, and turns
-        every kept day into a chain you can see.
+      <AppText variant="display" style={styles.heroTitle}>
+        One thing.{'\n'}Finish more.
       </AppText>
 
-      <Card style={styles.sampleCard} depth="hero" decor={<HeroMotif />}>
-        <View style={styles.sampleTop}>
-          <AppText variant="eyebrow" tone="accent">
-            TODAY · 25 MIN
+      <Card style={styles.previewCard} depth="hero">
+        <View style={styles.previewTop}>
+          <AppText variant="eyebrow" tone="faint">
+            TODAY
           </AppText>
-          <View style={[styles.playDot, { backgroundColor: colors.accentSoft }]}>
-            <Icon name="play" size={13} color={colors.accent} />
-          </View>
+          <AppText variant="base" tone="faint">
+            25 min
+          </AppText>
         </View>
-        <AppText variant="taskTitle" style={styles.sampleTitle}>
-          Write the first sentence.
+        <AppText variant="taskTitle" style={styles.previewTitle}>
+          Finish homework
         </AppText>
-        <View style={[styles.sampleUnderline, { backgroundColor: colors.accent }]} />
-        <AppText variant="base" tone="faint">
-          One step. That is enough to begin.
-        </AppText>
-      </Card>
-
-      <View style={styles.quietRow}>
-        <Icon name="timer" size={16} color={colors.faint} />
-        <AppText variant="base" tone="faint">
-          15, 25, or 50 minutes. Your pace.
-        </AppText>
-      </View>
-    </View>
-  );
-}
-
-function HowStep() {
-  const { colors } = useTheme();
-  const rows = [
-    {
-      icon: 'target' as const,
-      title: 'Name one thing',
-      detail: 'Not a list. The next physical step.',
-    },
-    {
-      icon: 'timer' as const,
-      title: 'Take a quiet session',
-      detail: 'A timer, a small path, no feeds. When time is up, add a little or mark it done.',
-    },
-    {
-      icon: 'chain' as const,
-      title: 'Keep the chain',
-      detail: 'Hit your daily goal and the chain grows.',
-    },
-  ];
-
-  return (
-    <View>
-      <AppText variant="heroSmall" style={styles.stepTitle}>
-        One thing. One session. One day.
-      </AppText>
-      <AppText variant="body" tone="muted" style={styles.stepCopy}>
-        Streak only ever asks for the next step. The rest stays out of the way
-        until you need it.
-      </AppText>
-
-      <Card style={styles.howCard}>
-        {rows.map((row, index) => (
-          <View
-            key={row.title}
-            style={[
-              styles.howRow,
-              index > 0 && {
-                borderTopWidth: StyleSheet.hairlineWidth,
-                borderTopColor: colors.border,
-              },
-            ]}
-          >
-            <View style={[styles.howIcon, { backgroundColor: colors.accentSoft }]}>
-              <Icon name={row.icon} size={18} color={colors.accent} />
+        <View style={styles.previewMeter}>
+          <ProgressLine progress={0.4} height={4} />
+        </View>
+        <View style={styles.previewSteps}>
+          <View style={styles.previewStep}>
+            <View style={[styles.previewStepBox, squircle(8), { backgroundColor: colors.strong }]}>
+              <AppText variant="baseStrong" tone="onInk">
+                1
+              </AppText>
             </View>
-            <View style={styles.howText}>
-              <AppText variant="bodyStrong">{row.title}</AppText>
-              <AppText variant="base" tone="muted" style={styles.howDetail}>
-                {row.detail}
+            <AppText variant="base" tone="muted">
+              Start
+            </AppText>
+          </View>
+          <View style={[styles.previewLine, { backgroundColor: colors.borderStrong }]} />
+          <View style={styles.previewStep}>
+            <View
+              style={[
+                styles.previewStepBox,
+                squircle(8),
+                { backgroundColor: colors.tile },
+              ]}
+            >
+              <AppText variant="baseStrong" tone="faint">
+                2
               </AppText>
             </View>
             <AppText variant="base" tone="faint">
-              {String(index + 1).padStart(2, '0')}
+              Focus
             </AppText>
           </View>
-        ))}
-      </Card>
-
-      <Card style={styles.chainCard} depth="raised">
-        <View style={styles.sampleTop}>
-          <AppText variant="eyebrow" tone="accent">
-            A CHAIN · 1 OF 3
-          </AppText>
-          <TimerTag minutes={25} tone="assigned" />
-        </View>
-        <AppText variant="taskTitleSmall" style={styles.chainTitle}>
-          Send the first draft.
-        </AppText>
-        <View style={styles.chainSteps}>
-          {['Read the brief', 'Send the first draft', 'Make one edit'].map((label, index) => (
-            <View key={label} style={styles.chainStep}>
-              <View
-                style={[
-                  styles.chainDot,
-                  {
-                    borderColor: index === 1 ? colors.accent : colors.borderStrong,
-                    backgroundColor: index === 0 ? colors.accent : 'transparent',
-                  },
-                ]}
-              >
-                {index === 0 ? (
-                  <Icon name="check" size={9} color={colors.onAccent} strokeWidth={2.4} />
-                ) : null}
-              </View>
-              <AppText
-                variant="base"
-                tone={index === 0 ? 'faint' : index === 1 ? 'strong' : 'muted'}
-                style={index === 0 ? styles.doneText : undefined}
-              >
-                {label}
+          <View style={[styles.previewLine, { backgroundColor: colors.borderStrong }]} />
+          <View style={styles.previewStep}>
+            <View
+              style={[
+                styles.previewStepBox,
+                squircle(8),
+                { backgroundColor: colors.tile },
+              ]}
+            >
+              <AppText variant="baseStrong" tone="faint">
+                3
               </AppText>
             </View>
-          ))}
+            <AppText variant="base" tone="faint">
+              Done
+            </AppText>
+          </View>
         </View>
       </Card>
     </View>
@@ -368,11 +300,8 @@ function NameStep({
 
   return (
     <View>
-      <AppText variant="heroSmall" style={styles.stepTitle}>
-        What is your one thing?
-      </AppText>
-      <AppText variant="body" tone="muted" style={styles.stepCopy}>
-        Small enough to start today. A sentence is enough.
+      <AppText variant="displaySmall" style={styles.stepTitle}>
+        What&apos;s first?
       </AppText>
 
       <View style={styles.inputWrap}>
@@ -380,61 +309,49 @@ function NameStep({
           variant="title"
           value={title}
           onChangeText={onChange}
-          placeholder="Write the first sentence"
+          placeholder="One task"
           autoFocus
           returnKeyType="done"
           onSubmitEditing={onDone}
           maxLength={120}
-          accessibilityLabel="Your first thing"
+          accessibilityLabel="Your first task"
         />
       </View>
 
-      <AppText variant="eyebrow" tone="faint" style={styles.suggestLabel}>
-        OR PICK A SMALL START
-      </AppText>
       <View style={styles.suggestions}>
-        {SUGGESTIONS.map((suggestion) => (
-          <PressableScale
-            key={suggestion}
-            onPress={() => {
-              haptics.select();
-              onChange(suggestion);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={suggestion}
-            style={[
-              styles.suggestion,
-              {
-                borderColor: title === suggestion ? colors.accent : colors.borderStrong,
-                backgroundColor:
-                  title === suggestion ? colors.accentSoft : colors.node,
-              },
-            ]}
-            pressedStyle={{ opacity: 0.7 }}
-            scaleTo={0.97}
-          >
-            <AppText
-              variant="base"
-              tone={title === suggestion ? 'accent' : 'muted'}
+        {SUGGESTIONS.map((suggestion) => {
+          const selected = title === suggestion;
+          return (
+            <PressableScale
+              key={suggestion}
+              onPress={() => {
+                haptics.select();
+                onChange(suggestion);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={suggestion}
+              style={[
+                styles.suggestion,
+                {
+                  borderColor: selected ? colors.ink : colors.border,
+                  backgroundColor: selected ? colors.ink : colors.node,
+                },
+              ]}
+              pressedStyle={{ opacity: 0.7 }}
+              scaleTo={0.98}
             >
-              {suggestion}
-            </AppText>
-          </PressableScale>
-        ))}
-      </View>
-
-      <View style={styles.noteRow}>
-        <Icon name="info" size={15} color={colors.faint} />
-        <AppText variant="base" tone="faint" style={styles.noteText}>
-          You can add steps or turn this into a chain later.
-        </AppText>
+              <AppText variant="base" tone={selected ? 'onInk' : 'muted'}>
+                {suggestion}
+              </AppText>
+            </PressableScale>
+          );
+        })}
       </View>
     </View>
   );
 }
 
 function ReminderStep({
-  title,
   morning,
   evening,
   onMorning,
@@ -444,7 +361,6 @@ function ReminderStep({
   eveningHour,
   eveningMinute,
 }: {
-  title: string;
   morning: boolean;
   evening: boolean;
   onMorning: (value: boolean) => void;
@@ -454,86 +370,45 @@ function ReminderStep({
   eveningHour: number;
   eveningMinute: number;
 }) {
-  const { colors } = useTheme();
   const haptics = useHaptics();
-  const preview = title.trim() || 'Name the first step';
 
   return (
     <View>
-      <AppText variant="heroSmall" style={styles.stepTitle}>
-        A nudge, not a nag.
-      </AppText>
-      <AppText variant="body" tone="muted" style={styles.stepCopy}>
-        One note in the morning to begin. One in the evening, only if the day
-        is still open.
+      <AppText variant="displaySmall" style={styles.stepTitle}>
+        A gentle nudge?
       </AppText>
 
-      <View
-        style={[
-          styles.notification,
-          squircle(20),
-          { backgroundColor: colors.node, borderColor: colors.border },
-        ]}
-      >
-        <View style={[styles.notificationIcon, { backgroundColor: colors.accentSoft }]}>
-          <Icon name="flame" size={17} color={colors.accent} />
-        </View>
-        <View style={styles.notificationText}>
-          <AppText variant="bodyStrong" numberOfLines={1}>
-            Next: {preview}
-          </AppText>
-          <AppText variant="base" tone="faint" numberOfLines={2}>
-            25 quiet minutes. That is enough.
-          </AppText>
-        </View>
-        <AppText variant="base" tone="faint">
-          now
-        </AppText>
-      </View>
-
-      <Card style={styles.reminderCard} padded={false}>
-        <View style={styles.reminderRow}>
-          <View style={styles.reminderText}>
-            <AppText variant="bodyStrong">Morning nudge</AppText>
-            <AppText variant="base" tone="faint" style={styles.reminderDetail}>
-              {formatTimeOfDay(hour, minute)} · a small start
-            </AppText>
-          </View>
-          <SoftSwitch
-            value={morning}
-            onChange={(value) => {
-              haptics.select();
-              onMorning(value);
-            }}
-            label="Morning nudge"
-          />
-        </View>
-        <View
-          style={[
-            styles.reminderRow,
-            { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-          ]}
-        >
-          <View style={styles.reminderText}>
-            <AppText variant="bodyStrong">Evening save</AppText>
-            <AppText variant="base" tone="faint" style={styles.reminderDetail}>
-              {formatTimeOfDay(eveningHour, eveningMinute)} · only if the goal is open
-            </AppText>
-          </View>
-          <SoftSwitch
-            value={evening}
-            onChange={(value) => {
-              haptics.select();
-              onEvening(value);
-            }}
-            label="Evening reminder"
-          />
-        </View>
-      </Card>
-
-      <AppText variant="base" tone="faint" style={styles.reminderNote}>
-        You can change the times or turn these off in Settings.
-      </AppText>
+      <ListGroup style={styles.reminderGroup}>
+        <ListRow
+          label="Morning"
+          value={formatTimeOfDay(hour, minute)}
+          right={
+            <SoftSwitch
+              value={morning}
+              onChange={(value) => {
+                haptics.select();
+                onMorning(value);
+              }}
+              label="Morning reminder"
+            />
+          }
+        />
+        <ListRow
+          label="Evening"
+          value={formatTimeOfDay(eveningHour, eveningMinute)}
+          last
+          right={
+            <SoftSwitch
+              value={evening}
+              onChange={(value) => {
+                haptics.select();
+                onEvening(value);
+              }}
+              label="Evening reminder"
+            />
+          }
+        />
+      </ListGroup>
     </View>
   );
 }
@@ -545,28 +420,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
     paddingTop: 6,
-    minHeight: 50,
+    minHeight: 54,
     gap: 12,
   },
-  progressRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    width: 72,
+  brand: {
+    minWidth: 44,
   },
-  progressBar: {
+  progressWrap: {
     flex: 1,
+    maxWidth: 180,
+  },
+  progressTrack: {
     height: 3,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
     borderRadius: 2,
   },
   skipSpacer: {
-    width: 38,
+    width: 44,
   },
   scroll: {
     paddingHorizontal: 20,
-    paddingTop: 26,
+    paddingTop: 18,
     paddingBottom: 24,
   },
   step: {
@@ -575,174 +455,65 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   heroTitle: {
-    marginTop: 2,
+    marginTop: 4,
   },
-  heroCopy: {
-    marginTop: 16,
-    maxWidth: 360,
+  previewCard: {
+    marginTop: 26,
+    padding: 20,
   },
-  sampleCard: {
-    marginTop: 34,
-    padding: 24,
-  },
-  sampleTop: {
+  previewTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  playDot: {
-    width: 38,
-    height: 38,
-    ...squircle(19),
+  previewTitle: {
+    marginTop: 8,
+  },
+  previewMeter: {
+    marginTop: 16,
+  },
+  previewSteps: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 18,
+  },
+  previewStep: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  previewStepBox: {
+    width: 26,
+    height: 26,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sampleTitle: {
-    marginTop: 22,
-    maxWidth: 300,
-  },
-  sampleUnderline: {
-    width: 92,
-    height: 3,
-    borderRadius: 2,
-    marginTop: 12,
-    marginBottom: 16,
-  },
-  quietRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 20,
-    paddingHorizontal: 4,
+  previewLine: {
+    flex: 1,
+    height: 1,
+    marginHorizontal: 8,
   },
   stepTitle: {
-    marginTop: 4,
+    marginTop: 6,
     maxWidth: 360,
   },
-  stepCopy: {
-    marginTop: 14,
-    maxWidth: 380,
-  },
-  howCard: {
-    marginTop: 30,
-    paddingHorizontal: 22,
-    paddingVertical: 6,
-  },
-  howRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    paddingVertical: 17,
-  },
-  howIcon: {
-    width: 42,
-    height: 42,
-    ...squircle(14),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  howText: {
-    flex: 1,
-  },
-  howDetail: {
-    marginTop: 2,
-  },
-  chainCard: {
-    marginTop: 14,
-    padding: 22,
-  },
-  chainTitle: {
-    marginTop: 14,
-  },
-  chainSteps: {
-    marginTop: 16,
-    gap: 11,
-  },
-  chainStep: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  chainDot: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 1.2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  doneText: {
-    textDecorationLine: 'line-through',
-  },
   inputWrap: {
-    marginTop: 32,
-  },
-  suggestLabel: {
-    marginTop: 28,
+    marginTop: 24,
   },
   suggestions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginTop: 12,
+    marginTop: 20,
   },
   suggestion: {
-    ...squircle(radii.pill),
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-  },
-  noteRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    marginTop: 26,
-    paddingHorizontal: 2,
-  },
-  noteText: {
-    flex: 1,
-  },
-  notification: {
-    marginTop: 30,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+    ...squircle(radii.input),
     borderWidth: StyleSheet.hairlineWidth,
-    padding: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
-  notificationIcon: {
-    width: 38,
-    height: 38,
-    ...squircle(12),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  notificationText: {
-    flex: 1,
-    gap: 1,
-  },
-  reminderCard: {
-    marginTop: 14,
-    paddingHorizontal: 20,
-    paddingVertical: 4,
-  },
-  reminderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 16,
-    minHeight: 72,
-    paddingVertical: 12,
-  },
-  reminderText: {
-    flex: 1,
-  },
-  reminderDetail: {
-    marginTop: 2,
-  },
-  reminderNote: {
-    marginTop: 14,
-    paddingHorizontal: 4,
+  reminderGroup: {
+    marginTop: 24,
   },
   footer: {
     paddingHorizontal: 20,

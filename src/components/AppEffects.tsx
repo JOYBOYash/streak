@@ -11,6 +11,7 @@ import { useStore } from '@/store';
 import type { PracticeState } from '@/store/types';
 
 function hasFocusTarget(state: PracticeState) {
+  if (state.activeSession) return true;
   const chain = activeChain(state);
   return Boolean((chain && nextChainTask(chain)) || focusTask(state));
 }
@@ -20,6 +21,17 @@ export function AppEffects() {
   const latest = useRef(state);
   const pathname = usePathname();
   const path = useRef(pathname);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const styleId = 'streak-web-link-reset';
+    if (document.getElementById(styleId)) return;
+    const style = document.createElement('style');
+    style.id = styleId;
+    style.textContent =
+      'a, a:visited, a:hover, a:active, a:focus { color: inherit; text-decoration: none; outline-color: currentColor; }';
+    document.head.appendChild(style);
+  }, []);
 
   useEffect(() => {
     latest.current = state;

@@ -10,7 +10,6 @@ export function Card({
   style,
   padded = true,
   depth = 'card',
-  decor,
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -34,17 +33,6 @@ export function Card({
         style,
       ]}
     >
-      {decor ? (
-        <View pointerEvents="none" style={[styles.decor, squircle(radii.card)]}>
-          {decor}
-        </View>
-      ) : null}
-      {scheme === 'dark' ? (
-        <View
-          pointerEvents="none"
-          style={[styles.highlight, { backgroundColor: colors.borderStrong }]}
-        />
-      ) : null}
       {children}
     </View>
   );
@@ -56,22 +44,5 @@ const styles = StyleSheet.create({
   },
   padded: {
     padding: 20,
-  },
-  decor: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    overflow: 'hidden',
-  },
-  highlight: {
-    position: 'absolute',
-    left: 22,
-    right: 22,
-    top: 0,
-    height: 1,
-    borderRadius: 1,
-    opacity: 0.55,
   },
 });

@@ -1,28 +1,31 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Alert, Platform, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
-import { Card } from '@/components/Card';
 import { ConfirmSheet } from '@/components/ConfirmSheet';
-import { Icon, type IconName } from '@/components/Icon';
+import { Icon } from '@/components/Icon';
+import { ListGroup, ListRow } from '@/components/List';
 import { PressableScale } from '@/components/PressableScale';
 import { ProgressLine } from '@/components/ProgressLine';
 import { Screen } from '@/components/Screen';
 import { Segmented } from '@/components/Segmented';
+import { SliderField } from '@/components/SliderField';
 import { SoftSwitch } from '@/components/SoftSwitch';
 import { formatTimeOfDay } from '@/lib/date';
 import { useHaptics } from '@/lib/haptics';
 import { ensureNotificationPermission } from '@/lib/notifications';
 import {
-  DAILY_GOALS,
-  DAILY_GOAL_CAPTIONS,
+  DAILY_GOAL_MAX,
+  DAILY_GOAL_MIN,
+  DAILY_GOAL_STEP,
   EVENING_REMINDER_TIMES,
   MORNING_REMINDER_TIMES,
-  SESSION_CAPTIONS,
-  SESSION_LENGTHS,
+  SESSION_MAX,
+  SESSION_MIN,
+  SESSION_STEP,
 } from '@/lib/practice';
 import { buildWidgetProps } from '@/lib/widgetSync';
 import { useStore } from '@/store';
@@ -87,9 +90,9 @@ export default function SettingsScreen() {
   const version = Constants.expoConfig?.version ?? '1.3.0';
   const widgetHelp =
     Platform.OS === 'ios'
-      ? 'Touch and hold the Home Screen, tap +, then choose Streak.'
+      ? 'Long-press the Home Screen, tap +, choose Streak.'
       : Platform.OS === 'android'
-        ? 'Touch and hold the Home Screen, tap Widgets, then choose Streak.'
+        ? 'Long-press the Home Screen, choose Widgets.'
         : 'Widgets appear in the iOS and Android app.';
   const widgetProgress = widget.hasStep ? widget.progress : widget.goalMet ? 1 : 0;
   const widgetEyebrow = widget.hasStep
@@ -100,151 +103,90 @@ export default function SettingsScreen() {
   const widgetDetail = widget.hasStep
     ? widget.isChain
       ? widget.chainTitle
-      : 'One thing at a time.'
-    : 'Name the first step to fill this space.';
+      : null
+    : 'Name a task to fill this space.';
   const widgetFootLeft = widget.hasStep
     ? widget.isChain
       ? `${widget.stepsDone} of ${widget.stepCount} steps`
       : `${widget.minutesToday} of ${widget.goalMinutes} min today`
-    : widget.goalMet
-      ? `${widget.minutesToday} min today · kept`
-      : `${widget.minutesToday} of ${widget.goalMinutes} min today`;
+    : `${widget.minutesToday} of ${widget.goalMinutes} min today`;
   const widgetFootRight = widget.goalMet
     ? 'Kept'
     : `${Math.max(0, widget.goalMinutes - widget.minutesToday)} min left`;
 
   return (
     <>
-      <Screen bottomPadding={124}>
+      <Screen bottomPadding={112}>
         <AppText variant="pageTitle" style={styles.pageTitle}>
           Settings
         </AppText>
-        <AppText variant="body" tone="muted" style={styles.subtitle}>
-          Make it fit your day.
-        </AppText>
 
-        <Card style={styles.card}>
-          <View style={styles.cardHead}>
-            <View style={[styles.headIcon, { backgroundColor: colors.accentSoft }]}>
-              <Icon name="bell" size={18} color={colors.accent} />
-            </View>
-            <View style={styles.headText}>
-              <AppText variant="section">Reminders</AppText>
-              <AppText variant="base" tone="muted" style={styles.cardCopy}>
-                A nudge, not a nag. One note to begin, one to save the day.
-              </AppText>
-            </View>
-          </View>
+        <ListGroup title="Reminders" style={styles.firstGroup}>
+          <ReminderRow
+            label="Morning"
+            time={formatTimeOfDay(settings.reminderHour, settings.reminderMinute)}
+            value={settings.reminderEnabled}
+            onToggle={(next) => {
+              void toggleReminder('morning', next);
+            }}
+            onTime={() => {
+              haptics.select();
+              setTimeSheet('morning');
+            }}
+          />
+          <ReminderRow
+            label="Evening"
+            detail="Only if the goal is open"
+            time={formatTimeOfDay(
+              settings.eveningReminderHour,
+              settings.eveningReminderMinute,
+            )}
+            value={settings.eveningReminderEnabled}
+            onToggle={(next) => {
+              void toggleReminder('evening', next);
+            }}
+            onTime={() => {
+              haptics.select();
+              setTimeSheet('evening');
+            }}
+            last
+          />
+        </ListGroup>
 
-          <View style={[styles.rows, { borderTopColor: colors.border }]}>
-            <ReminderRow
-              first
-              icon="sun"
-              title="Morning nudge"
-              detail="a small start"
-              time={formatTimeOfDay(settings.reminderHour, settings.reminderMinute)}
-              value={settings.reminderEnabled}
-              onToggle={(next) => {
-                void toggleReminder('morning', next);
-              }}
-              onTime={() => {
+        <ListGroup title="Focus">
+          <View style={styles.sliders}>
+            <SliderField
+              label="Daily goal"
+              value={settings.dailyGoalMinutes}
+              min={DAILY_GOAL_MIN}
+              max={DAILY_GOAL_MAX}
+              step={DAILY_GOAL_STEP}
+              formatValue={(value) => `${value} min`}
+              accessibilityLabel="Daily goal"
+              onChange={(value) => {
                 haptics.select();
-                setTimeSheet('morning');
+                actions.updateSettings({ dailyGoalMinutes: value });
               }}
             />
-            <ReminderRow
-              icon="moon"
-              title="Evening save"
-              detail="only if the goal is open"
-              time={formatTimeOfDay(
-                settings.eveningReminderHour,
-                settings.eveningReminderMinute,
-              )}
-              value={settings.eveningReminderEnabled}
-              onToggle={(next) => {
-                void toggleReminder('evening', next);
-              }}
-              onTime={() => {
+            <View style={[styles.fieldRule, { backgroundColor: colors.border }]} />
+            <SliderField
+              label="Default timer"
+              value={settings.lastDuration}
+              min={SESSION_MIN}
+              max={SESSION_MAX}
+              step={SESSION_STEP}
+              formatValue={(value) => `${value} min`}
+              accessibilityLabel="Default timer"
+              onChange={(value) => {
                 haptics.select();
-                setTimeSheet('evening');
+                actions.updateSettings({ lastDuration: value });
               }}
             />
           </View>
+        </ListGroup>
 
-          <AppText variant="base" tone="faint" style={styles.note}>
-            If notifications are off, Streak asks when you turn a reminder on.
-          </AppText>
-        </Card>
-
-        <Card style={styles.card}>
-          <AppText variant="section">Practice</AppText>
-          <AppText variant="base" tone="muted" style={styles.cardCopy}>
-            The size of a normal day.
-          </AppText>
-
-          <View style={[styles.fields, { borderTopColor: colors.border }]}>
-            <View style={styles.field}>
-              <AppText variant="eyebrow" tone="faint">
-                DAILY GOAL
-              </AppText>
-              <View style={styles.control}>
-                <Segmented
-                  label="Daily goal"
-                  options={DAILY_GOALS.map((value) => ({ value, label: `${value} min` }))}
-                  value={settings.dailyGoalMinutes}
-                  onChange={(value) => {
-                    haptics.select();
-                    actions.updateSettings({ dailyGoalMinutes: value });
-                  }}
-                />
-              </View>
-              <AppText variant="base" tone="faint" style={styles.caption}>
-                {DAILY_GOAL_CAPTIONS[settings.dailyGoalMinutes] ?? 'A small daily promise.'}
-              </AppText>
-            </View>
-
-            <View
-              style={[
-                styles.field,
-                styles.fieldBorder,
-                { borderTopColor: colors.border },
-              ]}
-            >
-              <AppText variant="eyebrow" tone="faint">
-                FOCUS LENGTH
-              </AppText>
-              <View style={styles.control}>
-                <Segmented
-                  label="Focus length"
-                  options={SESSION_LENGTHS.map((value) => ({ value, label: `${value} min` }))}
-                  value={settings.lastDuration}
-                  onChange={(value) => {
-                    haptics.select();
-                    actions.updateSettings({ lastDuration: value });
-                  }}
-                />
-              </View>
-              <AppText variant="base" tone="faint" style={styles.caption}>
-                {SESSION_CAPTIONS[settings.lastDuration]}
-              </AppText>
-            </View>
-          </View>
-          <AppText
-            variant="base"
-            tone="faint"
-            style={[styles.practiceNote, { borderTopColor: colors.border }]}
-          >
-            Chain steps can carry their own 15, 25, or 50 minute timer. When time is up,
-            add 5 or 15 minutes or mark the step done.
-          </AppText>
-        </Card>
-
-        <Card style={styles.card}>
-          <AppText variant="section">Appearance</AppText>
-          <AppText variant="base" tone="muted" style={styles.cardCopy}>
-            Follow the device, or hold one look.
-          </AppText>
-          <View style={styles.control}>
+        <ListGroup title="Appearance">
+          <View style={styles.segmentWrap}>
             <Segmented
               label="Appearance"
               options={APPEARANCE_OPTIONS}
@@ -255,53 +197,28 @@ export default function SettingsScreen() {
               }}
             />
           </View>
-          <AppText variant="base" tone="faint" style={styles.caption}>
-            {settings.appearance === 'system'
-              ? 'Following your device.'
-              : settings.appearance === 'light'
-                ? 'Always light.'
-                : 'Always dark.'}
-          </AppText>
-        </Card>
+        </ListGroup>
 
-        <Card style={styles.card}>
-          <View style={styles.cardHead}>
-            <View style={[styles.headIcon, { backgroundColor: colors.accentSoft }]}>
-              <Icon name="layout" size={18} color={colors.accent} />
-            </View>
-            <View style={styles.headText}>
-              <AppText variant="section">Home screen widget</AppText>
-              <AppText variant="base" tone="muted" style={styles.cardCopy}>
-                The open chain, the first step, and the days you have kept.
-              </AppText>
-            </View>
-          </View>
-
-          <View style={[styles.widgetStage, squircle(radii.card), { backgroundColor: colors.tile }]}>
+        <ListGroup title="Widget">
+          <View style={styles.widgetStage}>
             <View
               style={[
                 styles.widgetPreview,
-                squircle(19),
-                depthStyle(scheme, 'raised'),
-                {
-                  backgroundColor: colors.node,
-                  borderColor: colors.border,
-                },
+                squircle(18),
+                depthStyle(scheme, 'card'),
+                { backgroundColor: colors.node, borderColor: colors.border },
               ]}
             >
               <View style={styles.widgetTop}>
                 <View style={styles.widgetBrand}>
-                  <Icon name="flame" size={13} color={colors.accent} />
-                  <AppText variant="eyebrow" tone="accent">
+                  <Icon name="flame" size={13} color={colors.strong} strokeWidth={2} />
+                  <AppText variant="eyebrow" tone="faint">
                     STREAK
                   </AppText>
                 </View>
-                <View style={styles.widgetStreak}>
-                  <AppText variant="baseStrong">{widget.streak}</AppText>
-                  <AppText variant="base" tone="faint">
-                    {widget.streak === 1 ? 'day' : 'days'}
-                  </AppText>
-                </View>
+                <AppText variant="baseStrong" tone="strong">
+                  {widget.streak} {widget.streak === 1 ? 'day' : 'days'}
+                </AppText>
               </View>
 
               {widgetEyebrow ? (
@@ -313,16 +230,21 @@ export default function SettingsScreen() {
               <AppText
                 variant="taskTitleSmall"
                 numberOfLines={1}
-                style={[styles.widgetTitle, widgetEyebrow ? styles.widgetTitleTight : null]}
+                style={[
+                  styles.widgetTitle,
+                  widgetEyebrow ? styles.widgetTitleTight : null,
+                ]}
               >
                 {widget.hasStep ? widget.stepTitle : 'One thing at a time.'}
               </AppText>
-              <AppText variant="base" tone="faint" numberOfLines={1}>
-                {widgetDetail}
-              </AppText>
+              {widgetDetail ? (
+                <AppText variant="base" tone="faint" numberOfLines={1}>
+                  {widgetDetail}
+                </AppText>
+              ) : null}
 
               <View style={styles.widgetMeter}>
-                <ProgressLine progress={widgetProgress} height={4} />
+                <ProgressLine progress={widgetProgress} height={3} />
               </View>
               <View style={styles.widgetFoot}>
                 <AppText variant="base" tone="faint">
@@ -334,99 +256,75 @@ export default function SettingsScreen() {
               </View>
             </View>
           </View>
-
           <View style={[styles.widgetNote, { borderTopColor: colors.border }]}>
-            <Icon name="info" size={16} color={colors.faint} />
-            <View style={styles.widgetNoteText}>
-              <AppText variant="base" tone="muted">
-                {widgetHelp}
-              </AppText>
-              <AppText variant="base" tone="faint" style={styles.widgetNoteSecond}>
-                Updates when you open Streak and after each session.
-              </AppText>
-            </View>
+            <AppText variant="base" tone="muted">
+              {widgetHelp}
+            </AppText>
           </View>
-        </Card>
+        </ListGroup>
 
-        <Card style={styles.linkCard} padded={false}>
-          <PressableScale
+        <ListGroup title="Device">
+          <ListRow
+            label="Keep screen awake"
+            right={
+              <SoftSwitch
+                value={settings.keepAwake}
+                onChange={(value) => {
+                  haptics.select();
+                  actions.updateSettings({ keepAwake: value });
+                }}
+                label="Keep screen awake"
+              />
+            }
+          />
+          <ListRow
+            label="15-min check-in"
+            right={
+              <SoftSwitch
+                value={settings.checkInEnabled}
+                onChange={(value) => {
+                  haptics.select();
+                  actions.updateSettings({ checkInEnabled: value });
+                }}
+                label="15-min check-in"
+              />
+            }
+          />
+          <ListRow
+            label="Haptics"
+            last
+            right={
+              <SoftSwitch
+                value={settings.haptics}
+                onChange={(value) => {
+                  haptics.select();
+                  actions.updateSettings({ haptics: value });
+                }}
+                label="Haptics"
+              />
+            }
+          />
+        </ListGroup>
+
+        <ListGroup title="More">
+          <ListRow
+            label="How Streak works"
             onPress={() => {
               haptics.select();
               router.push('/how-it-works');
             }}
-            accessibilityRole="button"
-            accessibilityLabel="How Streak works"
-            style={styles.linkRow}
-            pressedStyle={styles.pressed}
-            scaleTo={0.99}
-          >
-            <View style={[styles.headIcon, { backgroundColor: colors.accentSoft }]}>
-              <Icon name="info" size={18} color={colors.accent} />
-            </View>
-            <View style={styles.linkText}>
-              <AppText variant="bodyStrong">How Streak works</AppText>
-              <AppText variant="base" tone="faint">
-                One thing, sessions, streaks, reminders, and the widget.
-              </AppText>
-            </View>
-            <Icon name="chevronRight" size={16} color={colors.faint} />
-          </PressableScale>
-        </Card>
-
-        <Card style={styles.card}>
-          <AppText variant="section">Device</AppText>
-          <View style={[styles.rows, { borderTopColor: colors.border }]}>
-            <Row
-              first
-              title="Keep screen awake"
-              detail="While a session is open."
-              right={
-                <SoftSwitch
-                  value={settings.keepAwake}
-                  onChange={(value) => {
-                    haptics.select();
-                    actions.updateSettings({ keepAwake: value });
-                  }}
-                  label="Keep screen awake"
-                />
-              }
-            />
-            <Row
-              title="Haptics"
-              detail="A small tap for choices and completion."
-              right={
-                <SoftSwitch
-                  value={settings.haptics}
-                  onChange={(value) => {
-                    haptics.select();
-                    actions.updateSettings({ haptics: value });
-                  }}
-                  label="Haptics"
-                />
-              }
-            />
-          </View>
-        </Card>
-
-        <Card style={styles.card}>
-          <AppText variant="section">Data</AppText>
-          <AppText variant="base" tone="muted" style={styles.cardCopy}>
-            Everything stays on this device. No account, no cloud.
-          </AppText>
-          <View style={[styles.rows, { borderTopColor: colors.border }]}>
-            <Row
-              first
-              title="Reset everything"
-              detail="Clear tasks, chains and sessions. Settings stay."
-              onPress={() => {
-                haptics.select();
-                setResetOpen(true);
-              }}
-              titleTone="danger"
-              right={<Icon name="chevronRight" size={16} color={colors.faint} />}
-            />
-          </View>
-        </Card>
+            showChevron
+          />
+          <ListRow
+            label="Reset everything"
+            last
+            onPress={() => {
+              haptics.select();
+              setResetOpen(true);
+            }}
+            showChevron
+          />
+        </ListGroup>
 
         <View style={styles.footer}>
           <AppText variant="base" tone="faint">
@@ -438,57 +336,43 @@ export default function SettingsScreen() {
       <BottomSheet
         visible={timeSheet !== null}
         onClose={() => setTimeSheet(null)}
-        title={timeSheet === 'morning' ? 'Morning nudge time' : 'Evening save time'}
-        description={
-          timeSheet === 'morning'
-            ? 'A note to begin, while the day is still open.'
-            : 'Only sent when the daily goal has not been met.'
-        }
+        title={timeSheet === 'morning' ? 'Morning reminder' : 'Evening reminder'}
         scroll
       >
-        {timeSheet
-          ? (timeSheet === 'morning'
-              ? MORNING_REMINDER_TIMES
-              : EVENING_REMINDER_TIMES
-            ).map((time, index) => {
-              const selected =
-                timeSheet === 'morning'
-                  ? time.hour === settings.reminderHour &&
-                    time.minute === settings.reminderMinute
-                  : time.hour === settings.eveningReminderHour &&
-                    time.minute === settings.eveningReminderMinute;
-              return (
-                <PressableScale
-                  key={`${time.hour}:${time.minute}`}
-                  onPress={() => chooseTime(time.hour, time.minute)}
-                  accessibilityRole="button"
-                  accessibilityLabel={formatTimeOfDay(time.hour, time.minute)}
-                  accessibilityState={{ selected }}
-                  style={[
-                    styles.timeRow,
-                    index > 0 && {
-                      borderTopWidth: StyleSheet.hairlineWidth,
-                      borderTopColor: colors.border,
-                    },
-                  ]}
-                  pressedStyle={styles.pressed}
-                >
-                  <AppText variant="baseStrong">
-                    {formatTimeOfDay(time.hour, time.minute)}
-                  </AppText>
-                  {selected ? (
-                    <Icon name="check" size={16} color={colors.accent} strokeWidth={2} />
-                  ) : null}
-                </PressableScale>
-              );
-            })
-          : null}
+        <ListGroup style={styles.timeGroup}>
+          {timeSheet
+            ? (timeSheet === 'morning'
+                ? MORNING_REMINDER_TIMES
+                : EVENING_REMINDER_TIMES
+              ).map((time, index, list) => {
+                const selected =
+                  timeSheet === 'morning'
+                    ? time.hour === settings.reminderHour &&
+                      time.minute === settings.reminderMinute
+                    : time.hour === settings.eveningReminderHour &&
+                      time.minute === settings.eveningReminderMinute;
+                return (
+                  <ListRow
+                    key={`${time.hour}:${time.minute}`}
+                    label={formatTimeOfDay(time.hour, time.minute)}
+                    onPress={() => chooseTime(time.hour, time.minute)}
+                    right={
+                      selected ? (
+                        <Icon name="check" size={18} color={colors.strong} strokeWidth={2} />
+                      ) : undefined
+                    }
+                    last={index === list.length - 1}
+                  />
+                );
+              })
+            : null}
+        </ListGroup>
       </BottomSheet>
 
       <ConfirmSheet
         visible={resetOpen}
         title="Reset everything?"
-        message="Tasks, chains and sessions will be cleared. Settings stay. This cannot be undone."
+        message="Tasks, chains and sessions are cleared. Settings stay. This can't be undone."
         primaryLabel="Reset everything"
         primaryStyle="danger"
         secondaryLabel="Keep everything"
@@ -504,23 +388,21 @@ export default function SettingsScreen() {
 }
 
 function ReminderRow({
-  icon,
-  title,
+  label,
   detail,
   time,
   value,
   onToggle,
   onTime,
-  first = false,
+  last = false,
 }: {
-  icon: IconName;
-  title: string;
-  detail: string;
+  label: string;
+  detail?: string;
   time: string;
   value: boolean;
   onToggle: (value: boolean) => void;
   onTime: () => void;
-  first?: boolean;
+  last?: boolean;
 }) {
   const { colors } = useTheme();
 
@@ -528,202 +410,84 @@ function ReminderRow({
     <View
       style={[
         styles.reminderRow,
-        !first && {
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: colors.border,
+        !last && {
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: colors.border,
         },
       ]}
     >
       <PressableScale
         onPress={onTime}
         accessibilityRole="button"
-        accessibilityLabel={`${title} at ${time}. Change time.`}
+        accessibilityLabel={`${label} reminder at ${time}. Change time.`}
         style={styles.reminderMain}
         pressedStyle={styles.pressed}
-        scaleTo={0.99}
+        scaleTo={0.995}
       >
-        <View style={[styles.reminderIcon, { backgroundColor: colors.accentSoft }]}>
-          <Icon name={icon} size={17} color={colors.accent} />
-        </View>
         <View style={styles.reminderText}>
-          <AppText variant="cardTitle" tone="strong">
-            {title}
+          <AppText variant="body" tone="strong">
+            {label}
           </AppText>
-          <AppText variant="base" tone="faint" numberOfLines={2} style={styles.reminderDetail}>
-            {time} · {detail}
-          </AppText>
+          {detail ? (
+            <AppText variant="base" tone="faint">
+              {detail}
+            </AppText>
+          ) : null}
         </View>
+        <AppText variant="body" tone="faint">
+          {time}
+        </AppText>
         <Icon name="chevronDown" size={14} color={colors.faint} />
       </PressableScale>
-      <SoftSwitch value={value} onChange={onToggle} label={title} />
+      <SoftSwitch value={value} onChange={onToggle} label={`${label} reminder`} />
     </View>
-  );
-}
-
-function Row({
-  title,
-  detail,
-  right,
-  onPress,
-  first = false,
-  titleTone = 'ink',
-}: {
-  title: string;
-  detail?: string;
-  right?: ReactNode;
-  onPress?: () => void;
-  first?: boolean;
-  titleTone?: 'ink' | 'danger';
-}) {
-  const { colors } = useTheme();
-
-  const content = (
-    <View
-      style={[
-        styles.row,
-        !first && {
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: colors.border,
-        },
-      ]}
-    >
-      <View style={styles.rowText}>
-        <AppText variant="cardTitle" tone={titleTone === 'danger' ? 'danger' : 'strong'}>
-          {title}
-        </AppText>
-        {detail ? (
-          <AppText variant="base" tone="faint" style={styles.rowDetail}>
-            {detail}
-          </AppText>
-        ) : null}
-      </View>
-      {right}
-    </View>
-  );
-
-  if (!onPress) {
-    return content;
-  }
-
-  return (
-    <PressableScale
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      pressedStyle={styles.pressed}
-      scaleTo={0.99}
-    >
-      {content}
-    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
   pageTitle: {
-    marginTop: 6,
+    marginTop: 4,
+    marginBottom: 20,
   },
-  subtitle: {
-    marginTop: 5,
+  firstGroup: {
+    marginTop: 0,
   },
-  card: {
-    marginTop: 18,
-  },
-  cardHead: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+  sliders: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     gap: 12,
   },
-  headIcon: {
-    width: 38,
-    height: 38,
-    ...squircle(12),
-    alignItems: 'center',
-    justifyContent: 'center',
+  fieldRule: {
+    height: StyleSheet.hairlineWidth,
   },
-  headText: {
-    flex: 1,
-  },
-  cardCopy: {
-    marginTop: 4,
-  },
-  rows: {
-    marginTop: 16,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 16,
-    minHeight: 58,
-    paddingVertical: 12,
-  },
-  rowText: {
-    flex: 1,
-    gap: 2,
-  },
-  rowDetail: {
-    marginTop: 1,
-  },
-  note: {
-    marginTop: 12,
-  },
-  fields: {
-    marginTop: 16,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  field: {
-    paddingTop: 16,
-  },
-  fieldBorder: {
-    marginTop: 18,
-    paddingTop: 18,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  control: {
-    marginTop: 12,
-  },
-  caption: {
-    marginTop: 9,
-  },
-  practiceNote: {
-    marginTop: 18,
-    paddingTop: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
+  segmentWrap: {
+    padding: 12,
   },
   reminderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    minHeight: 74,
-    paddingVertical: 10,
+    gap: 8,
+    paddingLeft: 16,
+    paddingRight: 10,
+    minHeight: 56,
   },
   reminderMain: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minHeight: 44,
-  },
-  reminderIcon: {
-    width: 36,
-    height: 36,
-    ...squircle(12),
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 8,
+    minHeight: 54,
   },
   reminderText: {
     flex: 1,
-  },
-  reminderDetail: {
-    marginTop: 1,
+    gap: 1,
   },
   widgetStage: {
-    marginTop: 18,
-    padding: 10,
+    padding: 14,
   },
   widgetPreview: {
     borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radii.card,
     padding: 16,
   },
   widgetTop: {
@@ -737,13 +501,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
   },
-  widgetStreak: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 3,
-  },
   widgetTitle: {
-    marginTop: 14,
+    marginTop: 12,
   },
   widgetTitleTight: {
     marginTop: 3,
@@ -762,43 +521,19 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   widgetNote: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 9,
-    marginTop: 16,
-    paddingTop: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  widgetNoteText: {
-    flex: 1,
-  },
-  widgetNoteSecond: {
-    marginTop: 2,
-  },
-  linkCard: {
-    marginTop: 18,
-  },
-  linkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 16,
-  },
-  linkText: {
-    flex: 1,
-    gap: 1,
+  timeGroup: {
+    marginTop: 4,
+    marginBottom: 6,
   },
   footer: {
-    marginTop: 32,
+    marginTop: 28,
     alignItems: 'center',
-  },
-  timeRow: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   pressed: {
-    opacity: 0.55,
+    opacity: 0.6,
   },
 });

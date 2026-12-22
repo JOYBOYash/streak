@@ -13,6 +13,7 @@ import {
 import { newId } from '@/lib/ids';
 import { activeTasks } from '@/lib/selectors';
 import type {
+  ActiveSession,
   Appearance,
   Chain,
   ChainInput,
@@ -40,6 +41,7 @@ const initialSettings: Settings = {
   eveningReminderMinute: 0,
   lastDuration: 25,
   dailyGoalMinutes: 10,
+  checkInEnabled: false,
 };
 
 const initialState: PracticeState = {
@@ -50,6 +52,7 @@ const initialState: PracticeState = {
   activeChainId: null,
   sessions: [],
   focusTaskId: null,
+  activeSession: null,
   settings: initialSettings,
 };
 
@@ -72,7 +75,15 @@ type StoreActions = {
   deleteChain: (id: string) => void;
   setActiveChain: (id: string | null) => void;
   completeChainStep: (chainId: string, taskId: string) => void;
+  toggleChainStep: (chainId: string, taskId: string) => void;
+  repeatChain: (id: string, activate?: boolean) => void;
+  convertTaskToChain: (
+    taskId: string,
+    activate?: boolean,
+    titleOverride?: string,
+  ) => Chain | null;
   addSession: (session: Omit<Session, 'id'>) => Session;
+  setActiveSession: (session: ActiveSession | null) => void;
   completeOnboarding: () => void;
   updateSettings: (patch: Partial<Settings>) => void;
   resetPractice: () => void;
@@ -107,7 +118,40 @@ function readDeadline(value: unknown): number | null {
 }
 
 function readSessionLength(value: unknown): SessionLength | null {
-  return value === 15 || value === 25 || value === 50 ? value : null;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  const rounded = Math.round(value / 5) * 5;
+  return rounded >= 5 && rounded <= 120 ? rounded : null;
+}
+
+function normalizeActiveSession(value: unknown): ActiveSession | null {
+  if (!isRecord(value)) return null;
+  const title = readString(value.title).trim();
+  const duration = readSessionLength(value.duration);
+  const startedAt = readNumber(value.startedAt, 0);
+  if (!title || !duration || startedAt <= 0) return null;
+
+  return {
+    targetKind: value.targetKind === 'chain' ? 'chain' : 'quick',
+    title,
+    taskId: typeof value.taskId === 'string' ? value.taskId : null,
+    chainId: typeof value.chainId === 'string' ? value.chainId : null,
+    chainTaskId: typeof value.chainTaskId === 'string' ? value.chainTaskId : null,
+    chainTitle: typeof value.chainTitle === 'string' ? value.chainTitle : null,
+    stepIndex: Math.max(0, Math.floor(readNumber(value.stepIndex, 0))),
+    stepCount: Math.max(0, Math.floor(readNumber(value.stepCount, 0))),
+    stepsDone: Math.max(0, Math.floor(readNumber(value.stepsDone, 0))),
+    deadline: readDeadline(value.deadline),
+    chainDeadline: readDeadline(value.chainDeadline),
+    minutes: readSessionLength(value.minutes),
+    duration,
+    bonusMinutes: Math.max(0, Math.floor(readNumber(value.bonusMinutes, 0))),
+    startedAt,
+    baseElapsed: Math.max(0, readNumber(value.baseElapsed, 0)),
+    runStartedAt:
+      typeof value.runStartedAt === 'number' && Number.isFinite(value.runStartedAt)
+        ? value.runStartedAt
+        : null,
+  };
 }
 
 function normalizeSteps(value: unknown): TaskStep[] {
@@ -168,6 +212,10 @@ function normalizeChains(value: unknown): Chain[] {
     .map((chain) => {
       const tasks = normalizeChainTasks(chain.tasks);
       const complete = tasks.length > 0 && tasks.every((task) => task.done);
+      const rawCount =
+        typeof chain.completedCount === 'number' && Number.isFinite(chain.completedCount)
+          ? Math.max(0, Math.floor(chain.completedCount))
+          : null;
       return {
         id: readString(chain.id, newId('chain')),
         title: readString(chain.title).trim(),
@@ -179,6 +227,7 @@ function normalizeChains(value: unknown): Chain[] {
             ? chain.completedAt
             : Date.now()
           : null,
+        completedCount: rawCount ?? (complete ? 1 : 0),
       };
     })
     .filter((chain) => chain.title.length > 0);
@@ -208,11 +257,7 @@ function normalizeSettings(value: unknown): Settings {
   if (!isRecord(value)) return initialSettings;
   const rawDuration = readNumber(value.lastDuration, 25);
   const lastDuration: SessionLength =
-    rawDuration === 15 || rawDuration === 25 || rawDuration === 50
-      ? rawDuration
-      : rawDuration === 90
-        ? 50
-        : 25;
+    readSessionLength(rawDuration) ?? (rawDuration === 90 ? 50 : 25);
 
   const appearance: Appearance =
     value.appearance === 'light' || value.appearance === 'dark' ? value.appearance : 'system';
@@ -232,6 +277,7 @@ function normalizeSettings(value: unknown): Settings {
       120,
       Math.max(5, Math.round(readNumber(value.dailyGoalMinutes, 10))),
     ),
+    checkInEnabled: readBoolean(value.checkInEnabled, false),
   };
 }
 
@@ -259,6 +305,7 @@ function normalizeState(value: unknown): PracticeState {
     activeChainId,
     sessions: normalizeSessions(value.sessions),
     focusTaskId,
+    activeSession: normalizeActiveSession(value.activeSession),
     settings,
   };
 }
@@ -271,6 +318,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PracticeState>(initialState);
   const [hydrated, setHydrated] = useState(false);
   const writeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stateRef = useRef(state);
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   useEffect(() => {
     let active = true;
@@ -456,6 +508,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       deadline: input.deadline,
       createdAt: now,
       completedAt: null,
+      completedCount: 0,
     };
 
     setState((current) => ({
@@ -483,17 +536,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         .filter((task) => task.title.length > 0);
 
       const complete = tasks.length > 0 && tasks.every((task) => task.done);
-      const chains = current.chains.map((chain) =>
-        chain.id === id
-          ? {
-              ...chain,
-              title: input.title.trim() || chain.title,
-              tasks,
-              deadline: input.deadline,
-              completedAt: complete ? (chain.completedAt ?? Date.now()) : null,
-            }
-          : chain,
-      );
+      const chains = current.chains.map((chain) => {
+        if (chain.id !== id) return chain;
+        const wasComplete = chain.completedAt !== null;
+        const prevCount = chain.completedCount ?? (wasComplete ? 1 : 0);
+        return {
+          ...chain,
+          title: input.title.trim() || chain.title,
+          tasks,
+          deadline: input.deadline,
+          completedAt: complete ? (chain.completedAt ?? Date.now()) : null,
+          completedCount:
+            complete && !wasComplete
+              ? prevCount + 1
+              : !complete && wasComplete
+                ? Math.max(0, prevCount - 1)
+                : prevCount,
+        };
+      });
 
       let activeChainId = current.activeChainId;
       if (activeChainId === id && complete) {
@@ -539,9 +599,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           : item,
       );
       const complete = tasks.every((item) => item.done);
+      const wasComplete = chain.completedAt !== null;
+      const prevCount = chain.completedCount ?? (wasComplete ? 1 : 0);
       const chains = current.chains.map((item) =>
         item.id === chainId
-          ? { ...item, tasks, completedAt: complete ? now : item.completedAt }
+          ? {
+              ...item,
+              tasks,
+              completedAt: complete ? now : item.completedAt,
+              completedCount: complete && !wasComplete ? prevCount + 1 : prevCount,
+            }
           : item,
       );
       const activeChainId =
@@ -551,6 +618,135 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const toggleChainStep = useCallback((chainId: string, taskId: string) => {
+    setState((current) => {
+      const chain = current.chains.find((item) => item.id === chainId);
+      if (!chain) return current;
+      const task = chain.tasks.find((item) => item.id === taskId);
+      if (!task) return current;
+
+      const now = Date.now();
+      const willBeDone = !task.done;
+      const tasks = chain.tasks.map((item) =>
+        item.id === taskId
+          ? { ...item, done: willBeDone, completedAt: willBeDone ? now : null }
+          : item,
+      );
+      const complete = tasks.length > 0 && tasks.every((item) => item.done);
+      const wasComplete = chain.completedAt !== null;
+      const prevCount = chain.completedCount ?? (wasComplete ? 1 : 0);
+      const completedCount =
+        complete && !wasComplete
+          ? prevCount + 1
+          : !complete && wasComplete
+            ? Math.max(0, prevCount - 1)
+            : prevCount;
+
+      const chains = current.chains.map((item) =>
+        item.id === chainId
+          ? {
+              ...item,
+              tasks,
+              completedAt: complete ? (item.completedAt ?? now) : null,
+              completedCount,
+            }
+          : item,
+      );
+      const activeChainId =
+        complete && current.activeChainId === chainId ? null : current.activeChainId;
+
+      return { ...current, chains, activeChainId };
+    });
+  }, []);
+
+  const repeatChain = useCallback((id: string, activate = true) => {
+    setState((current) => {
+      const existing = current.chains.find((item) => item.id === id);
+      if (!existing) return current;
+
+      const chains = current.chains.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              tasks: item.tasks.map((task) => ({
+                ...task,
+                done: false,
+                completedAt: null,
+              })),
+              completedAt: null,
+            }
+          : item,
+      );
+
+      return {
+        ...current,
+        chains,
+        activeChainId: activate ? id : current.activeChainId,
+      };
+    });
+  }, []);
+
+  const convertTaskToChain = useCallback(
+    (taskId: string, activate = false, titleOverride?: string): Chain | null => {
+      const task = stateRef.current.tasks.find((item) => item.id === taskId);
+      if (!task) return null;
+
+      const resolvedTitle = titleOverride?.trim() || task.title;
+      const now = Date.now();
+      const steps: ChainTask[] =
+        task.steps.length > 0
+          ? task.steps.map((step) => ({
+              id: newId('chain-step'),
+              title: step.title,
+              done: step.done,
+              completedAt: step.done ? now : null,
+              deadline: null,
+              minutes: null,
+            }))
+          : [
+              {
+                id: newId('chain-step'),
+                title: resolvedTitle,
+                done: false,
+                completedAt: null,
+                deadline: null,
+                minutes: null,
+              },
+            ];
+
+      const complete = steps.length > 0 && steps.every((item) => item.done);
+      const chain: Chain = {
+        id: newId('chain'),
+        title: resolvedTitle,
+        tasks: steps,
+        deadline: null,
+        createdAt: now,
+        completedAt: complete ? now : null,
+        completedCount: complete ? 1 : 0,
+      };
+
+      setState((current) => {
+        if (!current.tasks.some((item) => item.id === taskId)) return current;
+        const tasks = current.tasks.filter((item) => item.id !== taskId);
+        const focusTaskId =
+          current.focusTaskId === taskId ? nextFocusTask(tasks) : current.focusTaskId;
+
+        return {
+          ...current,
+          tasks,
+          focusTaskId,
+          chains: [...current.chains, chain],
+          activeChainId: activate
+            ? chain.id
+            : (current.activeChainId ?? (complete ? null : chain.id)),
+        };
+      });
+
+      return chain;
+    },
+    [],
+  );
+
   const addSession = useCallback((session: Omit<Session, 'id'>) => {
     const saved: Session = { ...session, id: newId('session') };
     setState((current) => ({
@@ -558,6 +754,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       sessions: [saved, ...current.sessions],
     }));
     return saved;
+  }, []);
+
+  const setActiveSession = useCallback((session: ActiveSession | null) => {
+    setState((current) => ({
+      ...current,
+      activeSession: session,
+    }));
   }, []);
 
   const completeOnboarding = useCallback(() => {
@@ -579,6 +782,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       activeChainId: null,
       sessions: [],
       focusTaskId: null,
+      activeSession: null,
     }));
   }, []);
 
@@ -597,7 +801,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       deleteChain,
       setActiveChain,
       completeChainStep,
+      toggleChainStep,
+      repeatChain,
+      convertTaskToChain,
       addSession,
+      setActiveSession,
       completeOnboarding,
       updateSettings,
       resetPractice,
@@ -616,7 +824,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       deleteChain,
       setActiveChain,
       completeChainStep,
+      toggleChainStep,
+      repeatChain,
+      convertTaskToChain,
       addSession,
+      setActiveSession,
       completeOnboarding,
       updateSettings,
       resetPractice,

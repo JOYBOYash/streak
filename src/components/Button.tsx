@@ -2,7 +2,7 @@ import { StyleSheet, View, type ViewStyle } from 'react-native';
 import type { ReactNode } from 'react';
 
 import { useTheme } from '@/theme';
-import { depthStyle, squircle } from '@/theme/depth';
+import { squircle } from '@/theme/depth';
 import { radii } from '@/theme/tokens';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
@@ -29,21 +29,24 @@ export function Button({
   style,
   accessibilityHint,
 }: ButtonProps) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
 
   const background =
-    variant === 'primary'
-      ? colors.ink
-      : variant === 'danger'
-        ? colors.danger
-        : colors.panel;
-  const borderColor =
-    variant === 'secondary'
-      ? colors.borderStrong
+    disabled && variant !== 'secondary'
+      ? colors.tile
       : variant === 'primary'
         ? colors.ink
-        : colors.danger;
-  const labelTone = variant === 'secondary' ? 'strong' : variant === 'danger' ? 'onAccent' : 'onInk';
+        : variant === 'danger'
+          ? 'transparent'
+          : colors.tile;
+  const borderColor =
+    variant === 'danger' && !disabled ? colors.borderStrong : 'transparent';
+  const labelTone = disabled
+    ? 'faint'
+    : variant === 'primary'
+      ? 'onInk'
+      : 'strong';
+  const rightTone = disabled ? 'faint' : variant === 'primary' ? 'onInk' : 'muted';
 
   return (
     <PressableScale
@@ -55,36 +58,28 @@ export function Button({
       accessibilityState={{ disabled }}
       style={[
         styles.base,
-        styles.pill,
-        {
-          backgroundColor: disabled && variant !== 'secondary' ? colors.tile : background,
-          borderColor: disabled && variant !== 'secondary' ? 'transparent' : borderColor,
-        },
-        !disabled && depthStyle(scheme, 'button'),
+        squircle(radii.input),
+        { backgroundColor: background, borderColor },
+        style,
       ]}
-      pressedStyle={
-        !disabled && {
-          backgroundColor:
-            variant === 'primary'
-              ? colors.inkHover
-              : variant === 'secondary'
-                ? colors.tile
-                : colors.danger,
-        }
-      }
+      pressedStyle={{
+        backgroundColor:
+          variant === 'primary'
+            ? colors.inkHover
+            : variant === 'secondary'
+              ? colors.border
+              : colors.tile,
+      }}
+      scaleTo={0.985}
     >
       <View style={styles.left}>
         {icon}
-        <AppText variant="button" tone={disabled ? 'muted' : labelTone}>
+        <AppText variant="button" tone={labelTone}>
           {label}
         </AppText>
       </View>
       {right ? (
-        <AppText
-          variant="label"
-          tone={disabled ? 'muted' : variant === 'secondary' ? 'muted' : 'onInk'}
-          style={styles.right}
-        >
+        <AppText variant="base" tone={rightTone} style={styles.right}>
           {right}
         </AppText>
       ) : null}
@@ -114,9 +109,9 @@ export function TextButton({
       accessibilityState={{ disabled }}
       style={[styles.textButton, style]}
       pressedStyle={styles.pressed}
-      scaleTo={0.95}
+      scaleTo={0.96}
     >
-      <AppText variant="link" tone={disabled ? 'muted' : tone}>
+      <AppText variant="link" tone={disabled ? 'faint' : tone === 'danger' ? 'strong' : tone}>
         {label}
       </AppText>
     </PressableScale>
@@ -128,9 +123,9 @@ export function IconButton({
   onPress,
   label,
   tone = 'muted',
-  size = 44,
-  iconSize = 18,
-  bordered = true,
+  size = 40,
+  iconSize = 19,
+  bordered = false,
 }: {
   name: IconName;
   onPress: () => void;
@@ -140,7 +135,7 @@ export function IconButton({
   iconSize?: number;
   bordered?: boolean;
 }) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   return (
     <PressableScale
       onPress={onPress}
@@ -155,10 +150,9 @@ export function IconButton({
           borderColor: colors.border,
           backgroundColor: bordered ? colors.node : 'transparent',
         },
-        bordered && depthStyle(scheme, 'segment'),
       ]}
       pressedStyle={{ backgroundColor: colors.tile }}
-      scaleTo={0.92}
+      scaleTo={0.94}
     >
       <Icon name={name} size={iconSize} color={colors[tone]} />
     </PressableScale>
@@ -167,33 +161,30 @@ export function IconButton({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 52,
-    paddingHorizontal: 20,
+    minHeight: 50,
+    paddingHorizontal: 18,
     paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
   },
-  pill: {
-    ...squircle(radii.pill),
-  },
   left: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    gap: 8,
   },
   right: {
     marginLeft: 12,
   },
   textButton: {
-    minHeight: 40,
+    minHeight: 36,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 4,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.65,
   },
   iconButton: {
     alignItems: 'center',

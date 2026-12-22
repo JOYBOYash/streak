@@ -43,11 +43,11 @@ export function DeadlinePicker({
 
   return (
     <View>
-      <AppText variant="label" tone="faint">
-        Day
+      <AppText variant="eyebrow" tone="faint">
+        DUE
       </AppText>
       <View style={styles.row}>
-        <Chip label="No deadline" selected={value === null} onPress={() => chooseDay(null)} />
+        <Chip label="None" selected={value === null} onPress={() => chooseDay(null)} />
         {DEADLINE_PRESETS.map((option) => (
           <Chip
             key={option.value}
@@ -60,9 +60,6 @@ export function DeadlinePicker({
 
       {value ? (
         <>
-          <AppText variant="label" tone="faint" style={styles.timeLabel}>
-            Time
-          </AppText>
           <View style={styles.row}>
             {DEADLINE_HOURS.map((item) => (
               <Chip
@@ -75,17 +72,14 @@ export function DeadlinePicker({
           </View>
           <AppText
             variant="base"
-            tone={isOverdue(value) ? 'dim' : 'muted'}
+            tone={isOverdue(value) ? 'strong' : 'faint'}
             style={styles.summary}
           >
+            {isOverdue(value) ? 'Overdue · ' : ''}
             {formatDeadlineQuiet(value)}
           </AppText>
         </>
-      ) : (
-        <AppText variant="base" tone="faint" style={styles.summary}>
-          No deadline. It stays quiet.
-        </AppText>
-      )}
+      ) : null}
     </View>
   );
 }
@@ -109,13 +103,13 @@ function Chip({
       style={[
         styles.chip,
         {
-          borderColor: selected ? colors.accent : colors.border,
-          backgroundColor: selected ? colors.accentSoft : colors.panel,
+          borderColor: selected ? colors.ink : colors.border,
+          backgroundColor: selected ? colors.ink : colors.panel,
         },
       ]}
-      pressedStyle={{ backgroundColor: colors.tile }}
+      pressedStyle={{ backgroundColor: selected ? colors.inkHover : colors.tile }}
     >
-      <AppText variant={selected ? 'baseStrong' : 'base'} tone={selected ? 'strong' : 'muted'}>
+      <AppText variant={selected ? 'baseStrong' : 'base'} tone={selected ? 'onInk' : 'muted'}>
         {label}
       </AppText>
     </PressableScale>
@@ -128,19 +122,17 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
     marginTop: 8,
+    marginBottom: 8,
   },
   chip: {
-    minHeight: 40,
+    minHeight: 38,
     borderRadius: radii.input,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  timeLabel: {
-    marginTop: 18,
-  },
   summary: {
-    marginTop: 12,
+    marginTop: 2,
   },
 });

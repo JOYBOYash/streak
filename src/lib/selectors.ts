@@ -139,25 +139,78 @@ function focusedDayStarts(sessions: Session[], goalMinutes: number) {
   );
 }
 
-export function practiceStreak(
+export type StreakInfo = {
+  streak: number;
+  restDayUsed: boolean;
+  restDaysLeft: number;
+};
+
+/**
+ * Counts consecutive kept days allowing up to 1 automatic rest day per 7 days
+ * so a single off day never wipes out an entire streak.
+ */
+export function streakInfo(
   sessions: Session[],
   goalMinutes: number,
   now = Date.now(),
-) {
+): StreakInfo {
   const days = focusedDayStarts(sessions, goalMinutes);
-  if (days.size === 0) return 0;
+  if (days.size === 0) {
+    return { streak: 0, restDayUsed: false, restDaysLeft: 1 };
+  }
 
   let cursor = startOfDay(now);
+  let restDayUsed = false;
+  let lastRestDayAt: number | null = null;
+
   if (!days.has(cursor)) {
     cursor = addDays(cursor, -1);
   }
 
   let streak = 0;
-  while (days.has(cursor)) {
-    streak += 1;
-    cursor = addDays(cursor, -1);
+  let missedInRow = 0;
+
+  while (true) {
+    if (days.has(cursor)) {
+      streak += 1;
+      missedInRow = 0;
+      cursor = addDays(cursor, -1);
+      continue;
+    }
+
+    // Bridge a single 1-day gap if there is an earlier kept day and no rest day used in 7 days.
+    const dayBefore = addDays(cursor, -1);
+    const canUseRest =
+      missedInRow === 0 &&
+      days.has(dayBefore) &&
+      (lastRestDayAt === null || addDays(cursor, 7) <= lastRestDayAt);
+
+    if (canUseRest) {
+      if (streak > 0 && addDays(cursor, 6) >= startOfDay(now)) {
+        restDayUsed = true;
+      }
+      lastRestDayAt = cursor;
+      missedInRow = 1;
+      cursor = dayBefore;
+      continue;
+    }
+
+    break;
   }
-  return streak;
+
+  return {
+    streak,
+    restDayUsed,
+    restDaysLeft: restDayUsed ? 0 : 1,
+  };
+}
+
+export function practiceStreak(
+  sessions: Session[],
+  goalMinutes: number,
+  now = Date.now(),
+) {
+  return streakInfo(sessions, goalMinutes, now).streak;
 }
 
 export function longestStreak(sessions: Session[], goalMinutes: number) {
@@ -223,7 +276,12 @@ export function finishedToday(state: PracticeState): FinishedItem[] {
 export function openChains(chains: Chain[]) {
   return chains
     .filter((chain) => chain.completedAt === null)
-    .sort((a, b) => a.createdAt - b.createdAt);
+    .sort((a, b) => {
+      const aDue = a.deadline ?? Number.POSITIVE_INFINITY;
+      const bDue = b.deadline ?? Number.POSITIVE_INFINITY;
+      if (aDue !== bDue) return aDue - bDue;
+      return a.createdAt - b.createdAt;
+    });
 }
 
 export function completedChains(chains: Chain[]) {
@@ -233,7 +291,55 @@ export function completedChains(chains: Chain[]) {
 }
 
 export function totalCompletedChains(chains: Chain[]) {
-  return chains.filter((chain) => chain.completedAt !== null).length;
+  return chains.reduce(
+    (sum, chain) => sum + (chain.completedCount ?? (chain.completedAt !== null ? 1 : 0)),
+    0,
+  );
+}
+
+export type ActivityDay = {
+  ms: number;
+  seconds: number;
+  minutes: number;
+  ratio: number;
+  met: boolean;
+  isToday: boolean;
+  future: boolean;
+};
+
+/** Columns of weeks (Monday first) ending with the current week. */
+export function activityWeeks(
+  sessions: Session[],
+  goalMinutes: number,
+  weeks = 12,
+  now = Date.now(),
+): ActivityDay[][] {
+  const currentWeek = startOfWeek(now);
+  const gridStart = addDays(currentWeek, -7 * (weeks - 1));
+  const todayStart = startOfDay(now);
+  const goalSeconds = goalMinutes * 60;
+  const totals = new Map<number, number>();
+
+  for (const session of sessions) {
+    const day = startOfDay(session.endedAt);
+    totals.set(day, (totals.get(day) ?? 0) + session.seconds);
+  }
+
+  return Array.from({ length: weeks }, (_, column) =>
+    Array.from({ length: 7 }, (_, row) => {
+      const ms = addDays(gridStart, column * 7 + row);
+      const seconds = totals.get(ms) ?? 0;
+      return {
+        ms,
+        seconds,
+        minutes: totalMinutes(seconds),
+        ratio: goalSeconds === 0 ? 1 : Math.min(1, seconds / goalSeconds),
+        met: seconds >= goalSeconds,
+        isToday: ms === todayStart,
+        future: ms > todayStart,
+      };
+    }),
+  );
 }
 
 export function weekSummary(sessions: Session[], goalMinutes: number, now = Date.now()) {

@@ -1,8 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme';
-import { depthStyle, squircle } from '@/theme/depth';
-import { radii } from '@/theme/tokens';
+import { squircle, depthStyle } from '@/theme/depth';
 import { AppText } from './AppText';
 import { PressableScale } from './PressableScale';
 
@@ -30,7 +29,7 @@ export function Segmented<T extends string | number>({
     <View
       accessibilityRole="tablist"
       accessibilityLabel={label}
-      style={[styles.row, { backgroundColor: colors.tile, borderColor: colors.border }]}
+      style={[styles.row, { backgroundColor: colors.tile }]}
     >
       {options.map((option) => {
         const selected = option.value === value;
@@ -45,13 +44,12 @@ export function Segmented<T extends string | number>({
               styles.segment,
               compact && styles.compact,
               selected && {
-                backgroundColor: colors.node,
-                borderColor: colors.border,
+                backgroundColor: colors.control,
                 ...depthStyle(scheme, 'segment'),
               },
             ]}
             pressedStyle={{ opacity: 0.75 }}
-            scaleTo={0.97}
+            scaleTo={0.98}
           >
             <AppText
               variant={selected ? 'baseStrong' : 'base'}
@@ -70,22 +68,19 @@ export function Segmented<T extends string | number>({
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    ...squircle(radii.pill),
-    padding: 4,
+    ...squircle(9),
+    padding: 2,
     gap: 2,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   segment: {
     flex: 1,
-    minHeight: 42,
-    ...squircle(radii.pill),
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'transparent',
+    minHeight: 36,
+    ...squircle(7),
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 6,
   },
   compact: {
-    minHeight: 38,
+    minHeight: 32,
   },
 });

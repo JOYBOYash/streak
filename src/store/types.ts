@@ -29,6 +29,7 @@ export type Chain = {
   deadline: number | null;
   createdAt: number;
   completedAt: number | null;
+  completedCount?: number;
 };
 
 export type ChainTaskInput = {
@@ -60,7 +61,27 @@ export type Session = {
   note: string;
 };
 
-export type SessionLength = 15 | 25 | 50;
+export type SessionLength = number;
+
+export type ActiveSession = {
+  targetKind: 'chain' | 'quick';
+  title: string;
+  taskId: string | null;
+  chainId: string | null;
+  chainTaskId: string | null;
+  chainTitle: string | null;
+  stepIndex: number;
+  stepCount: number;
+  stepsDone: number;
+  deadline: number | null;
+  chainDeadline: number | null;
+  minutes: SessionLength | null;
+  duration: SessionLength;
+  bonusMinutes: number;
+  startedAt: number;
+  baseElapsed: number;
+  runStartedAt: number | null;
+};
 
 export type Appearance = 'system' | 'light' | 'dark';
 
@@ -76,6 +97,7 @@ export type Settings = {
   eveningReminderMinute: number;
   lastDuration: SessionLength;
   dailyGoalMinutes: number;
+  checkInEnabled: boolean;
 };
 
 export type PracticeState = {
@@ -86,5 +108,6 @@ export type PracticeState = {
   activeChainId: string | null;
   sessions: Session[];
   focusTaskId: string | null;
+  activeSession: ActiveSession | null;
   settings: Settings;
 };

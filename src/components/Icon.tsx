@@ -4,6 +4,7 @@ import {
   ArrowRight,
   ArrowUp,
   Bell,
+  BookOpen,
   Calendar,
   Check,
   ChevronDown,
@@ -21,6 +22,7 @@ import {
   Pencil,
   Play,
   Plus,
+  RotateCcw,
   Settings,
   Sparkles,
   Sun,
@@ -60,7 +62,9 @@ export type IconName =
   | 'info'
   | 'layout'
   | 'target'
-  | 'timer';
+  | 'timer'
+  | 'repeat'
+  | 'book';
 
 type IconProps = {
   name: IconName;
@@ -99,6 +103,8 @@ const glyphs: Record<IconName, LucideIcon> = {
   layout: LayoutGrid,
   target: Target,
   timer: Timer,
+  repeat: RotateCcw,
+  book: BookOpen,
 };
 
 export function Icon({ name, size = 18, color, strokeWidth = 1.6 }: IconProps) {

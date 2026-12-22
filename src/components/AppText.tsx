@@ -71,17 +71,17 @@ const variants: Record<Variant, TextStyle> = {
     letterSpacing: -0.2,
   },
   stat: {
-    fontFamily: fonts.serif,
-    fontSize: 34,
-    lineHeight: 38,
-    letterSpacing: -0.5,
+    fontFamily: fonts.bold,
+    fontSize: 30,
+    lineHeight: 34,
+    letterSpacing: -0.8,
     fontVariant: ['tabular-nums'],
   },
   streak: {
-    fontFamily: fonts.serif,
-    fontSize: 72,
-    lineHeight: 72,
-    letterSpacing: -2,
+    fontFamily: fonts.bold,
+    fontSize: 76,
+    lineHeight: 78,
+    letterSpacing: -3,
     fontVariant: ['tabular-nums'],
   },
   dialogTitle: {
@@ -151,10 +151,10 @@ const variants: Record<Variant, TextStyle> = {
     letterSpacing: 0,
   },
   timer: {
-    fontFamily: fonts.medium,
+    fontFamily: fonts.bold,
     fontSize: 64,
     lineHeight: 70,
-    letterSpacing: -2.2,
+    letterSpacing: -2.4,
     fontVariant: ['tabular-nums'],
   },
   brand: {

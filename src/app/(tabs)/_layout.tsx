@@ -1,15 +1,12 @@
 import { Tabs } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Platform, StyleSheet } from 'react-native';
 
 import { Icon, type IconName } from '@/components/Icon';
 import { useTheme } from '@/theme';
-import { depthStyle, squircle } from '@/theme/depth';
-import { fonts, motion, radii } from '@/theme/tokens';
+import { fonts, motion } from '@/theme/tokens';
 
 export default function TabsLayout() {
-  const { colors, scheme } = useTheme();
-  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
 
   return (
     <Tabs
@@ -22,36 +19,26 @@ export default function TabsLayout() {
           config: { duration: motion.tab },
         },
         sceneStyle: { backgroundColor: colors.bg },
-        tabBarActiveTintColor: colors.accent,
+        tabBarActiveTintColor: colors.strong,
         tabBarInactiveTintColor: colors.faint,
         tabBarLabelPosition: 'below-icon',
         tabBarLabelStyle: {
           fontFamily: fonts.medium,
-          fontSize: 11,
-          lineHeight: 14,
-        },
-        tabBarItemStyle: {
-          paddingTop: 6,
-          paddingBottom: 6,
+          fontSize: 10.5,
+          lineHeight: 13,
         },
         tabBarIconStyle: {
-          marginBottom: 1,
+          marginTop: 2,
         },
         tabBarStyle: {
-          position: 'absolute',
-          left: 16,
-          right: 16,
-          bottom: Math.max(insets.bottom, 10) + 4,
-          height: 70,
-          ...squircle(30),
-          backgroundColor: colors.node,
-          borderColor: colors.border,
+          backgroundColor: colors.tabBar,
           borderTopColor: colors.border,
-          borderWidth: StyleSheet.hairlineWidth,
           borderTopWidth: StyleSheet.hairlineWidth,
+          height: Platform.select({ ios: 86, default: 68 }),
           paddingTop: 6,
-          paddingBottom: 6,
-          ...depthStyle(scheme, 'float'),
+          paddingBottom: Platform.select({ ios: 28, default: 6 }),
+          elevation: 0,
+          shadowOpacity: 0,
         },
       }}
     >
@@ -98,26 +85,5 @@ function TabIcon({
   focused: boolean;
   color: string;
 }) {
-  const { colors } = useTheme();
-
-  return (
-    <View
-      style={[
-        styles.iconPill,
-        focused && { backgroundColor: colors.accentSoft },
-      ]}
-    >
-      <Icon name={name} size={focused ? 19 : 18} color={focused ? colors.accent : color} />
-    </View>
-  );
+  return <Icon name={name} size={21} color={color} strokeWidth={focused ? 2.1 : 1.8} />;
 }
-
-const styles = StyleSheet.create({
-  iconPill: {
-    width: 42,
-    height: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...squircle(radii.pill),
-  },
-});

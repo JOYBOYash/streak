@@ -35,9 +35,58 @@ export function ProgressLine({
   );
 }
 
+export function SegmentedProgress({
+  total,
+  done,
+  current = null,
+  height = 4,
+}: {
+  total: number;
+  done: number;
+  current?: number | null;
+  height?: number;
+}) {
+  const { colors } = useTheme();
+  if (total <= 0) return null;
+  const clampedDone = Math.min(total, Math.max(0, done));
+
+  return (
+    <View
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: total, now: clampedDone }}
+      style={styles.segments}
+    >
+      {Array.from({ length: total }, (_, index) => {
+        const complete = index < clampedDone;
+        const isCurrent = !complete && current === index;
+        return (
+          <View
+            key={index}
+            style={{
+              flex: 1,
+              height,
+              borderRadius: height,
+              backgroundColor: complete
+                ? colors.strong
+                : isCurrent
+                  ? colors.muted
+                  : colors.tile,
+            }}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   track: {
     width: '100%',
     overflow: 'hidden',
+  },
+  segments: {
+    width: '100%',
+    flexDirection: 'row',
+    gap: 4,
   },
 });

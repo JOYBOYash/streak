@@ -20,13 +20,15 @@ const StreakWidget = (props: StreakWidgetProps, environment: WidgetEnvironment) 
   'widget';
 
   const dark = environment.colorScheme === 'dark';
-  const surface = dark ? '#1e251f' : '#ffffff';
-  const ink = dark ? '#f3f0e7' : '#172620';
-  const muted = dark ? '#a4b1a8' : '#596760';
-  const faint = dark ? '#7c8a81' : '#87938c';
-  const green = dark ? '#6bc28c' : '#2d7a52';
-  const track = dark ? '#2f3a31' : '#e6e0d5';
+  const surface = dark ? '#1c1c1c' : '#ffffff';
+  const ink = dark ? '#ffffff' : '#000000';
+  const muted = dark ? '#b0b0b0' : '#5c5c5c';
+  const faint = dark ? '#858585' : '#6e6e6e';
+  const track = dark ? '#2c2c2c' : '#e9e9e9';
   const left = Math.max(0, props.goalMinutes - props.minutesToday);
+  const goalProgress =
+    props.goalMinutes > 0 ? Math.min(1, props.minutesToday / props.goalMinutes) : 0;
+  const progress = props.hasStep ? props.progress : goalProgress;
 
   return (
     <Column
@@ -39,10 +41,10 @@ const StreakWidget = (props: StreakWidgetProps, environment: WidgetEnvironment) 
       ]}
     >
       <Row horizontalArrangement="spaceBetween" modifiers={[fillMaxWidth()]}>
-        <Text style={{ fontSize: 10, fontWeight: 'bold', letterSpacing: 1.2 }} color={green}>
+        <Text style={{ fontSize: 10, fontWeight: 'bold', letterSpacing: 1.2 }} color={faint}>
           STREAK
         </Text>
-        <Text style={{ fontSize: 11, fontWeight: '500' }} color={muted}>
+        <Text style={{ fontSize: 11, fontWeight: '600' }} color={ink}>
           {props.streak === 1 ? '1 day' : `${props.streak} days`}
         </Text>
       </Row>
@@ -60,48 +62,41 @@ const StreakWidget = (props: StreakWidgetProps, environment: WidgetEnvironment) 
           >
             {props.stepTitle}
           </Text>
-          <Text style={{ fontSize: 11 }} color={faint} maxLines={1} overflow="ellipsis">
-            {props.isChain ? props.chainTitle : 'One thing at a time.'}
-          </Text>
-          <LinearProgressIndicator
-            progress={props.progress}
-            color={green}
-            trackColor={track}
-            strokeCap="round"
-            gapSize={2}
-            modifiers={[fillMaxWidth(), height(6)]}
-          />
-          <Row horizontalArrangement="spaceBetween" modifiers={[fillMaxWidth()]}>
-            <Text style={{ fontSize: 10 }} color={muted}>
-              {props.isChain
-                ? `${props.stepsDone} of ${props.stepCount} steps`
-                : `${props.minutesToday} of ${props.goalMinutes} min today`}
+          {props.isChain && props.chainTitle ? (
+            <Text style={{ fontSize: 11 }} color={muted} maxLines={1} overflow="ellipsis">
+              {props.chainTitle}
             </Text>
-            <Text style={{ fontSize: 10, fontWeight: '500' }} color={green}>
-              {props.goalMet ? 'Kept' : `${left} min left`}
-            </Text>
-          </Row>
+          ) : null}
         </>
       ) : (
-        <>
-          <Text
-            style={{ fontFamily: 'serif', fontSize: 22, lineHeight: 25 }}
-            color={ink}
-            maxLines={2}
-            overflow="ellipsis"
-          >
-            One thing at a time.
-          </Text>
-          <Text style={{ fontSize: 11 }} color={muted} maxLines={2} overflow="ellipsis">
-            Open Streak and name the first step.
-          </Text>
-          <Text style={{ fontSize: 10 }} color={faint}>
-            {props.goalMet
-              ? `${props.minutesToday} min today · kept`
-              : `${props.minutesToday} of ${props.goalMinutes} min today`}
-          </Text>
-        </>
+        <Text
+          style={{ fontFamily: 'serif', fontSize: 21, lineHeight: 24 }}
+          color={ink}
+          maxLines={2}
+          overflow="ellipsis"
+        >
+          One thing at a time.
+        </Text>
       )}
+
+      <LinearProgressIndicator
+        progress={progress}
+        color={ink}
+        trackColor={track}
+        strokeCap="round"
+        gapSize={2}
+        modifiers={[fillMaxWidth(), height(4)]}
+      />
+      <Row horizontalArrangement="spaceBetween" modifiers={[fillMaxWidth()]}>
+        <Text style={{ fontSize: 10 }} color={muted}>
+          {props.hasStep && props.isChain
+            ? `${props.stepsDone} of ${props.stepCount} steps`
+            : `${props.minutesToday} of ${props.goalMinutes} min today`}
+        </Text>
+        <Text style={{ fontSize: 10, fontWeight: '600' }} color={props.goalMet ? ink : muted}>
+          {props.goalMet ? 'Kept' : `${left} min left`}
+        </Text>
+      </Row>
     </Column>
   );
 };

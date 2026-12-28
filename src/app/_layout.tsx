@@ -1,8 +1,9 @@
-import { Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold } from '@expo-google-fonts/geist';
 import {
-  InstrumentSerif_400Regular,
-  InstrumentSerif_400Regular_Italic,
-} from '@expo-google-fonts/instrument-serif';
+  Poppins_400Regular,
+  Poppins_500Medium,
+  Poppins_600SemiBold,
+  Poppins_700Bold,
+} from '@expo-google-fonts/poppins';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -11,24 +12,23 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppEffects } from '@/components/AppEffects';
+import { ConfirmProvider } from '@/components/ConfirmProvider';
 import { configureNotificationHandler } from '@/lib/notifications';
 import { StoreProvider, useStore } from '@/store';
 import { ThemeProvider, useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
-SplashScreen.setOptions({ duration: 360, fade: true });
+SplashScreen.setOptions({ duration: 320, fade: true });
 configureNotificationHandler();
 
 function RootNavigator() {
   const { state, hydrated } = useStore();
   const { colors, scheme } = useTheme();
   const [fontsLoaded, fontError] = useFonts({
-    Geist_400Regular,
-    Geist_500Medium,
-    Geist_600SemiBold,
-    Geist_700Bold,
-    InstrumentSerif_400Regular,
-    InstrumentSerif_400Regular_Italic,
+    Poppins_400Regular,
+    Poppins_500Medium,
+    Poppins_600SemiBold,
+    Poppins_700Bold,
   });
 
   const ready = hydrated && (fontsLoaded || fontError !== null);
@@ -50,41 +50,53 @@ function RootNavigator() {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: colors.bg },
+          animation: 'fade',
+          animationDuration: 280,
         }}
       >
         <Stack.Protected guard={!state.onboarded}>
-          <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
+          <Stack.Screen name="welcome" options={{ animation: 'fade', animationDuration: 300 }} />
         </Stack.Protected>
 
         <Stack.Protected guard={state.onboarded}>
-          <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+          <Stack.Screen name="(tabs)" options={{ animation: 'fade', animationDuration: 260 }} />
           <Stack.Screen
             name="focus"
-            options={{ animation: 'fade', gestureEnabled: false }}
+            options={{ animation: 'fade_from_bottom', animationDuration: 300, gestureEnabled: false }}
           />
           <Stack.Screen
             name="chain/[id]"
-            options={{ animation: 'slide_from_right' }}
+            options={{ animation: 'slide_from_right', animationDuration: 280 }}
           />
           <Stack.Screen
             name="chain/edit"
             options={{
               presentation: 'modal',
-              animation: 'slide_from_bottom',
+              animation: 'fade_from_bottom',
+              animationDuration: 300,
             }}
           />
           <Stack.Screen
             name="task/[id]"
             options={{
               presentation: 'modal',
-              animation: 'slide_from_bottom',
+              animation: 'fade_from_bottom',
+              animationDuration: 300,
             }}
           />
           <Stack.Screen
             name="how-it-works"
             options={{
               presentation: 'modal',
-              animation: 'slide_from_bottom',
+              animation: 'fade_from_bottom',
+              animationDuration: 300,
+            }}
+          />
+          <Stack.Screen
+            name="challenge"
+            options={{
+              animation: 'slide_from_right',
+              animationDuration: 280,
             }}
           />
         </Stack.Protected>
@@ -99,7 +111,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StoreProvider>
         <ThemeProvider>
-          <RootNavigator />
+          <ConfirmProvider>
+            <RootNavigator />
+          </ConfirmProvider>
         </ThemeProvider>
       </StoreProvider>
     </SafeAreaProvider>

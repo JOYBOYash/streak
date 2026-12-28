@@ -3,14 +3,77 @@ import {
   dayKey,
   isSameDay,
   isToday,
+  shortMonthName,
   startOfDay,
   startOfWeek,
 } from './date';
 import { totalMinutes } from './format';
-import type { Chain, PracticeState, Session, Task } from '@/store/types';
+import { BAD_DAY_GOAL_MINUTES, DAILY_GOAL_MAX, DAILY_GOAL_STEP } from './practice';
+import type { Chain, PracticeState, Session, Settings, Task } from '@/store/types';
 
-export function activeTasks(tasks: Task[]) {
-  return tasks.filter((task) => !task.done).sort((a, b) => a.createdAt - b.createdAt);
+export function activeTasks(tasks: Task[], now = Date.now()) {
+  const todayStart = startOfDay(now);
+  return tasks
+    .filter(
+      (task) =>
+        !task.done &&
+        (task.scheduledDate == null || startOfDay(task.scheduledDate) <= todayStart),
+    )
+    .sort((a, b) => a.createdAt - b.createdAt);
+}
+
+export function scheduledTasksForDay(tasks: Task[], dayMs: number) {
+  const target = startOfDay(dayMs);
+  return tasks
+    .filter(
+      (task) =>
+        !task.done &&
+        task.scheduledDate != null &&
+        startOfDay(task.scheduledDate) === target,
+    )
+    .sort((a, b) => a.createdAt - b.createdAt);
+}
+
+export function sessionsForDay(sessions: Session[], dayMs: number) {
+  const target = startOfDay(dayMs);
+  return sessions
+    .filter((session) => startOfDay(session.endedAt) === target)
+    .sort((a, b) => b.endedAt - a.endedAt);
+}
+
+export function finishedOnDay(state: PracticeState, dayMs: number): FinishedItem[] {
+  const target = startOfDay(dayMs);
+  const quick: FinishedItem[] = state.tasks
+    .filter(
+      (task) =>
+        task.done &&
+        task.completedAt &&
+        startOfDay(task.completedAt) === target,
+    )
+    .map((task) => ({
+      id: task.id,
+      title: task.title,
+      completedAt: task.completedAt as number,
+      chainTitle: null,
+    }));
+
+  const steps: FinishedItem[] = state.chains.flatMap((chain) =>
+    chain.tasks
+      .filter(
+        (task) =>
+          task.done &&
+          task.completedAt &&
+          startOfDay(task.completedAt) === target,
+      )
+      .map((task) => ({
+        id: `${chain.id}:${task.id}`,
+        title: task.title,
+        completedAt: task.completedAt as number,
+        chainTitle: chain.title,
+      })),
+  );
+
+  return [...quick, ...steps].sort((a, b) => b.completedAt - a.completedAt);
 }
 
 export function tasksDoneToday(tasks: Task[]) {
@@ -103,6 +166,42 @@ export function todayFocusSeconds(sessions: Session[]) {
     .reduce((total, session) => total + session.seconds, 0);
 }
 
+export function isBadDayActive(settings: Pick<Settings, 'badDayDate'>, now = Date.now()) {
+  return settings.badDayDate != null && isSameDay(settings.badDayDate, now);
+}
+
+export function effectiveTodayGoalMinutes(
+  settings: Pick<Settings, 'dailyGoalMinutes' | 'badDayDate'>,
+  now = Date.now(),
+) {
+  if (isBadDayActive(settings, now)) {
+    return Math.min(settings.dailyGoalMinutes, BAD_DAY_GOAL_MINUTES);
+  }
+  return settings.dailyGoalMinutes;
+}
+
+export function goalBumpSuggestion(
+  sessions: Session[],
+  settings: Pick<Settings, 'dailyGoalMinutes' | 'goalDays' | 'goalBumpDismissedAt'>,
+  now = Date.now(),
+): { current: number; next: number; streak: number } | null {
+  const current = settings.dailyGoalMinutes;
+  if (current >= DAILY_GOAL_MAX) return null;
+  if (
+    settings.goalBumpDismissedAt != null &&
+    now - settings.goalBumpDismissedAt < 7 * 24 * 60 * 60 * 1000
+  ) {
+    return null;
+  }
+  const streak = practiceStreak(sessions, current, now, settings.goalDays);
+  if (streak < 5) return null;
+  return {
+    current,
+    next: Math.min(DAILY_GOAL_MAX, current + DAILY_GOAL_STEP),
+    streak,
+  };
+}
+
 export function todayGoal(sessions: Session[], goalMinutes: number, now = Date.now()) {
   const goalSeconds = goalMinutes * 60;
   const seconds = sessions
@@ -141,86 +240,78 @@ function focusedDayStarts(sessions: Session[], goalMinutes: number) {
 
 export type StreakInfo = {
   streak: number;
-  restDayUsed: boolean;
-  restDaysLeft: number;
 };
 
+const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+
 /**
- * Counts consecutive kept days allowing up to 1 automatic rest day per 7 days
- * so a single off day never wipes out an entire streak.
+ * Counts strict consecutive kept days ending today (or yesterday if today is still open).
+ * Non-goal days (days excluded from goalDays) never break the streak.
  */
 export function streakInfo(
   sessions: Session[],
   goalMinutes: number,
   now = Date.now(),
+  goalDays: number[] = ALL_DAYS,
 ): StreakInfo {
   const days = focusedDayStarts(sessions, goalMinutes);
   if (days.size === 0) {
-    return { streak: 0, restDayUsed: false, restDaysLeft: 1 };
+    return { streak: 0 };
   }
 
+  const activeSet = new Set(goalDays.length > 0 ? goalDays : ALL_DAYS);
+  const earliest = Math.min(...days);
   let cursor = startOfDay(now);
-  let restDayUsed = false;
-  let lastRestDayAt: number | null = null;
 
+  // If today hasn't met the goal yet (or isn't a goal day), start checking from yesterday.
   if (!days.has(cursor)) {
     cursor = addDays(cursor, -1);
   }
 
   let streak = 0;
-  let missedInRow = 0;
-
-  while (true) {
+  while (cursor >= earliest) {
     if (days.has(cursor)) {
       streak += 1;
-      missedInRow = 0;
-      cursor = addDays(cursor, -1);
-      continue;
+    } else if (activeSet.has(new Date(cursor).getDay())) {
+      break;
     }
-
-    // Bridge a single 1-day gap if there is an earlier kept day and no rest day used in 7 days.
-    const dayBefore = addDays(cursor, -1);
-    const canUseRest =
-      missedInRow === 0 &&
-      days.has(dayBefore) &&
-      (lastRestDayAt === null || addDays(cursor, 7) <= lastRestDayAt);
-
-    if (canUseRest) {
-      if (streak > 0 && addDays(cursor, 6) >= startOfDay(now)) {
-        restDayUsed = true;
-      }
-      lastRestDayAt = cursor;
-      missedInRow = 1;
-      cursor = dayBefore;
-      continue;
-    }
-
-    break;
+    cursor = addDays(cursor, -1);
   }
 
-  return {
-    streak,
-    restDayUsed,
-    restDaysLeft: restDayUsed ? 0 : 1,
-  };
+  return { streak };
 }
 
 export function practiceStreak(
   sessions: Session[],
   goalMinutes: number,
   now = Date.now(),
+  goalDays: number[] = ALL_DAYS,
 ) {
-  return streakInfo(sessions, goalMinutes, now).streak;
+  return streakInfo(sessions, goalMinutes, now, goalDays).streak;
 }
 
-export function longestStreak(sessions: Session[], goalMinutes: number) {
+export function longestStreak(
+  sessions: Session[],
+  goalMinutes: number,
+  goalDays: number[] = ALL_DAYS,
+) {
   const days = [...focusedDayStarts(sessions, goalMinutes)].sort((a, b) => a - b);
   if (days.length === 0) return 0;
 
+  const activeSet = new Set(goalDays.length > 0 ? goalDays : ALL_DAYS);
   let best = 1;
   let current = 1;
   for (let index = 1; index < days.length; index += 1) {
-    if (days[index] === addDays(days[index - 1], 1)) {
+    let cursor = addDays(days[index - 1], 1);
+    let broken = false;
+    while (cursor < days[index]) {
+      if (activeSet.has(new Date(cursor).getDay())) {
+        broken = true;
+        break;
+      }
+      cursor = addDays(cursor, 1);
+    }
+    if (!broken) {
       current += 1;
     } else {
       current = 1;
@@ -305,6 +396,7 @@ export type ActivityDay = {
   met: boolean;
   isToday: boolean;
   future: boolean;
+  scheduledCount: number;
 };
 
 /** Columns of weeks (Monday first) ending with the current week. */
@@ -313,16 +405,25 @@ export function activityWeeks(
   goalMinutes: number,
   weeks = 12,
   now = Date.now(),
+  tasks: Task[] = [],
 ): ActivityDay[][] {
   const currentWeek = startOfWeek(now);
   const gridStart = addDays(currentWeek, -7 * (weeks - 1));
   const todayStart = startOfDay(now);
   const goalSeconds = goalMinutes * 60;
   const totals = new Map<number, number>();
+  const scheduled = new Map<number, number>();
 
   for (const session of sessions) {
     const day = startOfDay(session.endedAt);
     totals.set(day, (totals.get(day) ?? 0) + session.seconds);
+  }
+
+  for (const task of tasks) {
+    if (!task.done && task.scheduledDate != null) {
+      const day = startOfDay(task.scheduledDate);
+      scheduled.set(day, (scheduled.get(day) ?? 0) + 1);
+    }
   }
 
   return Array.from({ length: weeks }, (_, column) =>
@@ -337,9 +438,113 @@ export function activityWeeks(
         met: seconds >= goalSeconds,
         isToday: ms === todayStart,
         future: ms > todayStart,
+        scheduledCount: scheduled.get(ms) ?? 0,
       };
     }),
   );
+}
+
+export type CalendarDay = ActivityDay & {
+  dayNum: number;
+  inMonth: boolean;
+  isPast: boolean;
+};
+
+/** Monday-first weeks covering the given calendar month (year, 0-based monthIndex). */
+export function activityMonth(
+  sessions: Session[],
+  goalMinutes: number,
+  year: number,
+  monthIndex: number,
+  now = Date.now(),
+  tasks: Task[] = [],
+): CalendarDay[][] {
+  const firstOfMonth = new Date(year, monthIndex, 1).getTime();
+  const lastOfMonth = new Date(year, monthIndex + 1, 0).getTime();
+  const gridStart = startOfWeek(firstOfMonth);
+  const todayStart = startOfDay(now);
+  const goalSeconds = goalMinutes * 60;
+
+  const totals = new Map<number, number>();
+  const scheduled = new Map<number, number>();
+
+  for (const session of sessions) {
+    const day = startOfDay(session.endedAt);
+    totals.set(day, (totals.get(day) ?? 0) + session.seconds);
+  }
+
+  for (const task of tasks) {
+    if (!task.done && task.scheduledDate != null) {
+      const day = startOfDay(task.scheduledDate);
+      scheduled.set(day, (scheduled.get(day) ?? 0) + 1);
+    }
+  }
+
+  const weeks: CalendarDay[][] = [];
+  let cursor = gridStart;
+  while (cursor <= lastOfMonth || weeks.length < 4) {
+    const row: CalendarDay[] = [];
+    for (let col = 0; col < 7; col += 1) {
+      const ms = addDays(cursor, col);
+      const date = new Date(ms);
+      const seconds = totals.get(ms) ?? 0;
+      row.push({
+        ms,
+        dayNum: date.getDate(),
+        inMonth: date.getMonth() === monthIndex && date.getFullYear() === year,
+        seconds,
+        minutes: totalMinutes(seconds),
+        ratio: goalSeconds === 0 ? 1 : Math.min(1, seconds / goalSeconds),
+        met: seconds >= goalSeconds,
+        isToday: ms === todayStart,
+        isPast: ms < todayStart,
+        future: ms > todayStart,
+        scheduledCount: scheduled.get(ms) ?? 0,
+      });
+    }
+    weeks.push(row);
+    cursor = addDays(cursor, 7);
+    if (cursor > lastOfMonth && weeks.length >= 4) break;
+  }
+  return weeks;
+}
+
+export type YearMonthMark = {
+  column: number;
+  label: string;
+};
+
+/** 52-week GitHub-style yearly contribution matrix ending on the current week. */
+export function activityYearDots(
+  sessions: Session[],
+  goalMinutes: number,
+  now = Date.now(),
+  tasks: Task[] = [],
+  weeks = 52,
+): { columns: ActivityDay[][]; months: YearMonthMark[]; keptDays: number } {
+  const columns = activityWeeks(sessions, goalMinutes, weeks, now, tasks);
+  const months: YearMonthMark[] = [];
+  let lastMonthKey = '';
+  let keptDays = 0;
+
+  columns.forEach((week, colIndex) => {
+    for (const day of week) {
+      if (!day.future && day.met) keptDays += 1;
+    }
+    // Mark the column containing the 1st of a month (or col 0 for the starting month).
+    const firstOfMonthDay = week.find((d) => new Date(d.ms).getDate() === 1);
+    const refDate = new Date((firstOfMonthDay ?? week[0]).ms);
+    const key = `${refDate.getFullYear()}-${refDate.getMonth()}`;
+    if (colIndex === 0 || (firstOfMonthDay && key !== lastMonthKey)) {
+      if (colIndex > 0 && months.length > 0 && colIndex - months[months.length - 1].column < 3) {
+        return;
+      }
+      months.push({ column: colIndex, label: shortMonthName(refDate.getMonth()) });
+      lastMonthKey = key;
+    }
+  });
+
+  return { columns, months, keptDays };
 }
 
 export function weekSummary(sessions: Session[], goalMinutes: number, now = Date.now()) {

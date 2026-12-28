@@ -9,7 +9,7 @@ import { ConfirmSheet } from '@/components/ConfirmSheet';
 import { Icon } from '@/components/Icon';
 import { ListGroup, ListRow } from '@/components/List';
 import { PressableScale } from '@/components/PressableScale';
-import { ProgressLine } from '@/components/ProgressLine';
+import { RingProgress } from '@/components/RingProgress';
 import { Screen } from '@/components/Screen';
 import { Segmented } from '@/components/Segmented';
 import { SliderField } from '@/components/SliderField';
@@ -32,7 +32,6 @@ import { useStore } from '@/store';
 import type { Appearance } from '@/store/types';
 import { useTheme } from '@/theme';
 import { depthStyle, squircle } from '@/theme/depth';
-import { radii } from '@/theme/tokens';
 
 const APPEARANCE_OPTIONS: { value: Appearance; label: string }[] = [
   { value: 'system', label: 'System' },
@@ -95,28 +94,11 @@ export default function SettingsScreen() {
         ? 'Long-press the Home Screen, choose Widgets.'
         : 'Widgets appear in the iOS and Android app.';
   const widgetProgress = widget.hasStep ? widget.progress : widget.goalMet ? 1 : 0;
-  const widgetEyebrow = widget.hasStep
-    ? widget.isChain
-      ? `STEP ${widget.stepIndex} OF ${widget.stepCount}`
-      : 'ONE THING'
-    : null;
-  const widgetDetail = widget.hasStep
-    ? widget.isChain
-      ? widget.chainTitle
-      : null
-    : 'Name a task to fill this space.';
-  const widgetFootLeft = widget.hasStep
-    ? widget.isChain
-      ? `${widget.stepsDone} of ${widget.stepCount} steps`
-      : `${widget.minutesToday} of ${widget.goalMinutes} min today`
-    : `${widget.minutesToday} of ${widget.goalMinutes} min today`;
-  const widgetFootRight = widget.goalMet
-    ? 'Kept'
-    : `${Math.max(0, widget.goalMinutes - widget.minutesToday)} min left`;
+  const widgetLeftMin = Math.max(0, widget.goalMinutes - widget.minutesToday);
 
   return (
     <>
-      <Screen bottomPadding={112}>
+      <Screen bottomPadding={126}>
         <AppText variant="pageTitle" style={styles.pageTitle}>
           Settings
         </AppText>
@@ -169,6 +151,64 @@ export default function SettingsScreen() {
               }}
             />
             <View style={[styles.fieldRule, { backgroundColor: colors.border }]} />
+            <View style={styles.goalDaysBlock}>
+              <View style={styles.goalDaysHead}>
+                <AppText variant="label" tone="muted">
+                  Goal days
+                </AppText>
+                <AppText variant="baseStrong" tone="strong">
+                  {settings.goalDays.length === 7
+                    ? 'Every day'
+                    : `${settings.goalDays.length} days / wk`}
+                </AppText>
+              </View>
+              <View style={styles.goalDaysRow}>
+                {[
+                  { day: 1, label: 'M', name: 'Monday' },
+                  { day: 2, label: 'T', name: 'Tuesday' },
+                  { day: 3, label: 'W', name: 'Wednesday' },
+                  { day: 4, label: 'T', name: 'Thursday' },
+                  { day: 5, label: 'F', name: 'Friday' },
+                  { day: 6, label: 'S', name: 'Saturday' },
+                  { day: 0, label: 'S', name: 'Sunday' },
+                ].map((item) => {
+                  const active = settings.goalDays.includes(item.day);
+                  return (
+                    <PressableScale
+                      key={item.day}
+                      onPress={() => {
+                        haptics.select();
+                        const next = active
+                          ? settings.goalDays.length > 1
+                            ? settings.goalDays.filter((d) => d !== item.day)
+                            : settings.goalDays
+                          : [...settings.goalDays, item.day].sort((a, b) => a - b);
+                        actions.updateSettings({ goalDays: next });
+                      }}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      accessibilityLabel={`${item.name}${active ? ', active goal day' : ''}`}
+                      scaleTo={0.9}
+                      style={[
+                        styles.goalDayPill,
+                        {
+                          backgroundColor: active ? colors.ink : colors.tile,
+                          borderColor: active ? colors.ink : colors.border,
+                        },
+                      ]}
+                    >
+                      <AppText
+                        variant="label"
+                        tone={active ? 'onInk' : 'muted'}
+                      >
+                        {item.label}
+                      </AppText>
+                    </PressableScale>
+                  );
+                })}
+              </View>
+            </View>
+            <View style={[styles.fieldRule, { backgroundColor: colors.border }]} />
             <SliderField
               label="Default timer"
               value={settings.lastDuration}
@@ -199,59 +239,103 @@ export default function SettingsScreen() {
           </View>
         </ListGroup>
 
-        <ListGroup title="Widget">
+        <ListGroup title="Widgets">
           <View style={styles.widgetStage}>
+            {/* Widget 1: Next Task Focus Card (real bar + Start pill) */}
             <View
               style={[
                 styles.widgetPreview,
-                squircle(18),
-                depthStyle(scheme, 'card'),
-                { backgroundColor: colors.node, borderColor: colors.border },
+                squircle(24),
+                depthStyle(scheme, 'hero'),
+                { backgroundColor: '#161616', borderColor: '#2a2a2a' },
               ]}
             >
-              <View style={styles.widgetTop}>
-                <View style={styles.widgetBrand}>
-                  <Icon name="flame" size={13} color={colors.strong} strokeWidth={2} />
-                  <AppText variant="eyebrow" tone="faint">
-                    STREAK
+              <View style={styles.widgetBodyRow}>
+                <View style={styles.widgetCopy}>
+                  <AppText variant="eyebrow" style={{ fontSize: 10, color: '#FF6B1A' }}>
+                    {widget.goalMet ? 'DAY KEPT' : widget.hasStep ? 'NEXT TASK' : 'DAILY GOAL'}
+                  </AppText>
+                  <AppText variant="taskTitleSmall" style={{ color: '#f5f5f5' }} numberOfLines={1}>
+                    {widget.hasStep ? widget.stepTitle : 'Pick one thing'}
                   </AppText>
                 </View>
-                <AppText variant="baseStrong" tone="strong">
-                  {widget.streak} {widget.streak === 1 ? 'day' : 'days'}
+                <AppText variant="section" style={{ color: '#f5f5f5' }}>
+                  {widget.goalMet ? '✓' : `${widgetLeftMin}m`}
                 </AppText>
               </View>
 
-              {widgetEyebrow ? (
-                <AppText variant="eyebrow" tone="faint" style={styles.widgetEyebrow}>
-                  {widgetEyebrow}
-                </AppText>
-              ) : null}
-
-              <AppText
-                variant="taskTitleSmall"
-                numberOfLines={1}
-                style={[
-                  styles.widgetTitle,
-                  widgetEyebrow ? styles.widgetTitleTight : null,
-                ]}
-              >
-                {widget.hasStep ? widget.stepTitle : 'One thing at a time.'}
-              </AppText>
-              {widgetDetail ? (
-                <AppText variant="base" tone="faint" numberOfLines={1}>
-                  {widgetDetail}
-                </AppText>
-              ) : null}
-
-              <View style={styles.widgetMeter}>
-                <ProgressLine progress={widgetProgress} height={3} />
+              <View style={styles.barWrap}>
+                <View style={styles.barTrack}>
+                  <View
+                    style={[
+                      styles.barFill,
+                      {
+                        width: `${Math.round(widgetProgress * 100)}%`,
+                        backgroundColor: '#FF6B1A',
+                      },
+                    ]}
+                  />
+                </View>
+                <View style={styles.widgetFoot}>
+                  <AppText variant="label" style={{ color: '#9e9e9e' }}>
+                    {widget.hasStep && widget.isChain
+                      ? `${widget.stepsDone} of ${widget.stepCount} steps done`
+                      : `${widget.minutesToday} of ${widget.goalMinutes} min today`}
+                  </AppText>
+                  <AppText variant="label" style={{ color: '#f5f5f5' }}>
+                    {Math.round(widgetProgress * 100)}%
+                  </AppText>
+                </View>
               </View>
+
               <View style={styles.widgetFoot}>
-                <AppText variant="base" tone="faint">
-                  {widgetFootLeft}
+                <AppText variant="label" style={{ color: '#c4c4c4' }}>
+                  {widget.streak} {widget.streak === 1 ? 'day' : 'days'} streak
                 </AppText>
-                <AppText variant="base" tone="faint">
-                  {widgetFootRight}
+                <View style={styles.widgetStartPill}>
+                  <AppText variant="label" style={{ color: '#121212' }}>
+                    {widget.goalMet ? 'Open' : 'Start ›'}
+                  </AppText>
+                </View>
+              </View>
+            </View>
+
+            {/* Widget 2: Daily Streak & Goal Ring */}
+            <View
+              style={[
+                styles.statusWidget,
+                squircle(24),
+                depthStyle(scheme, 'card'),
+                { backgroundColor: '#161616', borderColor: '#2a2a2a' },
+              ]}
+            >
+              <View style={styles.statusLeft}>
+                <AppText variant="eyebrow" style={{ fontSize: 10, color: '#FF6B1A' }}>
+                  {widget.goalMet ? 'STREAK SAFE' : 'DAILY STREAK'}
+                </AppText>
+                <View style={styles.ticketNumRow}>
+                  <AppText variant="stat" style={{ color: '#f5f5f5' }}>
+                    {widget.streak}
+                  </AppText>
+                  <AppText variant="base" style={{ color: '#a3a3a3' }}>
+                    {widget.streak === 1 ? 'day' : 'days'}
+                  </AppText>
+                </View>
+                <AppText variant="label" style={{ color: '#a3a3a3' }} numberOfLines={1}>
+                  {widget.goalMet
+                    ? `${widget.minutesToday} min done today`
+                    : `${widgetLeftMin}m left · ${widget.hasStep ? widget.stepTitle : 'Daily goal'}`}
+                </AppText>
+              </View>
+
+              <View style={styles.statusRight}>
+                <RingProgress progress={Math.max(0.03, widgetProgress)} size={54} strokeWidth={5} inverted>
+                  <AppText variant="label" style={{ fontSize: 11, color: '#f5f5f5' }}>
+                    {Math.round(widgetProgress * 100)}%
+                  </AppText>
+                </RingProgress>
+                <AppText variant="eyebrow" style={{ fontSize: 9.5, color: '#a3a3a3' }}>
+                  {widget.goalMet ? 'DONE' : 'TODAY'}
                 </AppText>
               </View>
             </View>
@@ -372,13 +456,13 @@ export default function SettingsScreen() {
       <ConfirmSheet
         visible={resetOpen}
         title="Reset everything?"
-        message="Tasks, chains and sessions are cleared. Settings stay. This can't be undone."
+        message="Tasks, chains, sessions, and settings are cleared. You'll restart from onboarding. This can't be undone."
         primaryLabel="Reset everything"
         primaryStyle="danger"
         secondaryLabel="Keep everything"
         onPrimary={() => {
-          actions.resetPractice();
           setResetOpen(false);
+          actions.resetPractice();
         }}
         onSecondary={() => setResetOpen(false)}
         onClose={() => setResetOpen(false)}
@@ -460,6 +544,27 @@ const styles = StyleSheet.create({
   fieldRule: {
     height: StyleSheet.hairlineWidth,
   },
+  goalDaysBlock: {
+    gap: 10,
+  },
+  goalDaysHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  goalDaysRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  goalDayPill: {
+    flex: 1,
+    aspectRatio: 1,
+    maxHeight: 40,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   segmentWrap: {
     padding: 12,
   },
@@ -484,41 +589,69 @@ const styles = StyleSheet.create({
   },
   widgetStage: {
     padding: 14,
+    gap: 12,
+  },
+  barWrap: {
+    gap: 6,
+  },
+  barTrack: {
+    width: '100%',
+    height: 8,
+    borderRadius: 999,
+    backgroundColor: '#303030',
+    overflow: 'hidden',
+  },
+  barFill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  widgetStartPill: {
+    backgroundColor: '#f5f5f5',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  statusWidget: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 14,
+    borderWidth: 1,
+    padding: 18,
+  },
+  statusLeft: {
+    flex: 1,
+    gap: 3,
+  },
+  statusRight: {
+    alignItems: 'center',
+    gap: 5,
+  },
+  ticketNumRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
   },
   widgetPreview: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radii.card,
-    padding: 16,
+    borderWidth: 1,
+    padding: 18,
+    gap: 14,
   },
-  widgetTop: {
+  widgetBodyRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
   },
-  widgetBrand: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  widgetTitle: {
-    marginTop: 12,
-  },
-  widgetTitleTight: {
-    marginTop: 3,
-  },
-  widgetEyebrow: {
-    marginTop: 12,
-  },
-  widgetMeter: {
-    marginTop: 14,
+  widgetCopy: {
+    flex: 1,
+    gap: 2,
   },
   widgetFoot: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    marginTop: 8,
   },
   widgetNote: {
     paddingHorizontal: 16,

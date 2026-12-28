@@ -9,7 +9,8 @@ export const SESSION_LENGTHS: SessionLength[] = [5, 10, 15, 20, 25, 30, 35, 40, 
 export const DAILY_GOAL_MIN = 5;
 export const DAILY_GOAL_MAX = 60;
 export const DAILY_GOAL_STEP = 5;
-export const DEFAULT_DAILY_GOAL = 10;
+export const DEFAULT_DAILY_GOAL = 5;
+export const BAD_DAY_GOAL_MINUTES = 5;
 
 export const MORNING_REMINDER_TIMES = [
   { hour: 7, minute: 0 },

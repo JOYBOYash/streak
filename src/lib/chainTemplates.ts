@@ -37,7 +37,7 @@ export const CHAIN_TEMPLATES: ChainTemplate[] = [
   {
     id: 'cleanup',
     title: 'Clean up',
-    icon: 'sparkles',
+    icon: 'layout',
     steps: [
       { title: 'Put away clothes & clutter', minutes: 15 },
       { title: 'Clear desk or table', minutes: 15 },

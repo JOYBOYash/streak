@@ -6,14 +6,18 @@ import {
   Bell,
   BookOpen,
   Calendar,
+  Camera,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  CircleDot,
   Clock,
+  Download,
   Ellipsis,
   Flame,
+  GitBranch,
+  GripVertical,
+  Image as ImageIcon,
   Info,
   LayoutGrid,
   Link,
@@ -24,12 +28,15 @@ import {
   Plus,
   RotateCcw,
   Settings,
-  Sparkles,
+  Share2,
+  SquareCheck,
   Sun,
   Target,
   Timer,
   Trash,
+  Trophy,
   X,
+  Zap,
   type LucideIcon,
 } from 'lucide-react-native';
 
@@ -58,13 +65,20 @@ export type IconName =
   | 'sun'
   | 'moon'
   | 'bell'
-  | 'sparkles'
+  | 'task'
   | 'info'
   | 'layout'
   | 'target'
   | 'timer'
   | 'repeat'
-  | 'book';
+  | 'book'
+  | 'branch'
+  | 'share'
+  | 'download'
+  | 'camera'
+  | 'trophy'
+  | 'image'
+  | 'grip';
 
 type IconProps = {
   name: IconName;
@@ -87,7 +101,7 @@ const glyphs: Record<IconName, LucideIcon> = {
   play: Play,
   pause: Pause,
   trash: Trash,
-  today: CircleDot,
+  today: Zap,
   flame: Flame,
   chain: Link,
   settings: Settings,
@@ -98,13 +112,20 @@ const glyphs: Record<IconName, LucideIcon> = {
   sun: Sun,
   moon: Moon,
   bell: Bell,
-  sparkles: Sparkles,
+  task: SquareCheck,
   info: Info,
   layout: LayoutGrid,
   target: Target,
   timer: Timer,
   repeat: RotateCcw,
   book: BookOpen,
+  branch: GitBranch,
+  share: Share2,
+  download: Download,
+  camera: Camera,
+  trophy: Trophy,
+  image: ImageIcon,
+  grip: GripVertical,
 };
 
 export function Icon({ name, size = 18, color, strokeWidth = 1.6 }: IconProps) {

@@ -14,15 +14,15 @@ type Variant = 'title' | 'body';
 
 const variants: Record<Variant, TextStyle> = {
   title: {
-    fontFamily: fonts.serif,
-    fontSize: 27,
+    fontFamily: fonts.semibold,
+    fontSize: 24,
     lineHeight: 32,
-    letterSpacing: -0.3,
+    letterSpacing: -0.5,
   },
   body: {
     fontFamily: fonts.regular,
     fontSize: 15.5,
-    lineHeight: 24,
+    lineHeight: 23,
   },
 };
 
@@ -42,8 +42,8 @@ export function LineInput({
       {...rest}
       multiline={multiline}
       placeholderTextColor={colors.faint}
-      selectionColor={colors.accent}
-      cursorColor={colors.accent}
+      selectionColor={colors.strong}
+      cursorColor={colors.strong}
       onFocus={(event) => {
         setFocused(true);
         onFocus?.(event);
@@ -59,7 +59,7 @@ export function LineInput({
         {
           color: colors.strong,
           backgroundColor: colors.node,
-          borderColor: focused ? colors.accent : colors.border,
+          borderColor: focused ? colors.strong : colors.border,
         },
         style,
       ]}
@@ -69,12 +69,12 @@ export function LineInput({
 
 const styles = StyleSheet.create({
   base: {
-    borderWidth: 1,
+    borderWidth: 1.5,
     ...squircle(radii.input),
     outlineStyle: 'solid',
     outlineWidth: 0,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 15,
     includeFontPadding: false,
   },
   multiline: {

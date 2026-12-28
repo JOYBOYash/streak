@@ -27,28 +27,28 @@ type DepthSpec = {
 const DEPTH: Record<AppScheme, Record<DepthLevel, DepthSpec>> = {
   light: {
     card: {
-      boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
+      boxShadow: '0 2px 10px rgba(0, 0, 0, 0.04)',
       color: '#000000',
-      opacity: 0.04,
-      radius: 4,
-      offsetY: 1,
-      elevation: 0,
-    },
-    raised: {
-      boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
-      color: '#000000',
-      opacity: 0.06,
-      radius: 10,
+      opacity: 0.05,
+      radius: 8,
       offsetY: 2,
       elevation: 1,
     },
-    hero: {
-      boxShadow: '0 2px 10px rgba(0, 0, 0, 0.05)',
+    raised: {
+      boxShadow: '0 6px 20px rgba(0, 0, 0, 0.07)',
       color: '#000000',
-      opacity: 0.06,
-      radius: 12,
-      offsetY: 3,
-      elevation: 1,
+      opacity: 0.08,
+      radius: 14,
+      offsetY: 5,
+      elevation: 3,
+    },
+    hero: {
+      boxShadow: '0 10px 30px rgba(0, 0, 0, 0.1)',
+      color: '#000000',
+      opacity: 0.11,
+      radius: 18,
+      offsetY: 8,
+      elevation: 5,
     },
     float: {
       boxShadow: '0 8px 28px rgba(0, 0, 0, 0.1)',

@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 
 import type { PracticeState } from '@/store/types';
 import StreakWidget from '@/widgets/StreakWidget';
+import StreakTicketWidget from '@/widgets/StreakTicketWidget';
 
 import type { StreakWidgetProps } from '@/widgets/StreakWidget.types';
 import {
@@ -19,7 +20,12 @@ export function buildWidgetProps(state: PracticeState): StreakWidgetProps {
   const chainStep = chain ? nextChainTask(chain) : null;
   const quick = focusTask(state);
   const goal = todayGoal(state.sessions, state.settings.dailyGoalMinutes);
-  const streak = practiceStreak(state.sessions, state.settings.dailyGoalMinutes);
+  const streak = practiceStreak(
+    state.sessions,
+    state.settings.dailyGoalMinutes,
+    Date.now(),
+    state.settings.goalDays,
+  );
 
   const stepTitle = chainStep?.title ?? quick?.title ?? '';
   const stepCount = chain ? chain.tasks.length : 0;
@@ -53,8 +59,14 @@ export function buildWidgetProps(state: PracticeState): StreakWidgetProps {
 export function syncWidget(state: PracticeState) {
   if (Platform.OS === 'web') return;
 
+  const payload = buildWidgetProps(state);
   try {
-    StreakWidget.updateSnapshot(buildWidgetProps(state));
+    StreakWidget.updateSnapshot(payload);
+  } catch {
+    // Widgets need a native build. The app still works without one.
+  }
+  try {
+    StreakTicketWidget.updateSnapshot(payload);
   } catch {
     // Widgets need a native build. The app still works without one.
   }

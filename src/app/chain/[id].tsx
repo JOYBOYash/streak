@@ -6,26 +6,30 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button, IconButton, TextButton } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { ChainBlock } from '@/components/ChainBlock';
+import { useConfirm } from '@/components/ConfirmProvider';
 import { ConfirmSheet } from '@/components/ConfirmSheet';
 import { DeadlineLabel } from '@/components/DeadlineLabel';
 import { Icon } from '@/components/Icon';
 import { PressableScale } from '@/components/PressableScale';
 import { SegmentedProgress } from '@/components/ProgressLine';
-import { TimerTag } from '@/components/TimerTag';
+import { RingProgress } from '@/components/RingProgress';
 import { plannedChainMinutes } from '@/lib/chainTemplates';
 import { formatShortDate } from '@/lib/date';
 import { plural } from '@/lib/format';
 import { useHaptics } from '@/lib/haptics';
-import { chainTasksDone } from '@/lib/selectors';
+import { chainProgress, chainTasksDone } from '@/lib/selectors';
 import { useStore } from '@/store';
 import { useTheme } from '@/theme';
-import { squircle } from '@/theme/depth';
+import { useResponsive } from '@/theme/layout';
 
 export default function ChainScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { state, actions } = useStore();
   const { colors } = useTheme();
+  const { gutter, maxContentWidth } = useResponsive();
   const haptics = useHaptics();
+  const confirm = useConfirm();
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   const chain = state.chains.find((item) => item.id === id) ?? null;
@@ -36,7 +40,7 @@ export default function ChainScreen() {
         style={[styles.safe, { backgroundColor: colors.bg }]}
         edges={['top', 'left', 'right', 'bottom']}
       >
-        <View style={styles.topBar}>
+        <View style={[styles.topBar, { paddingHorizontal: gutter }]}>
           <IconButton name="arrowLeft" onPress={() => router.back()} label="Back" />
         </View>
         <View style={styles.missing}>
@@ -51,6 +55,7 @@ export default function ChainScreen() {
   const completed = chain.completedAt !== null;
   const next = chain.tasks.find((task) => !task.done) ?? null;
   const done = chainTasksDone(chain);
+  const progress = chainProgress(chain);
   const minutes = next?.minutes ?? state.settings.lastDuration;
   const totalPlanned = plannedChainMinutes(chain.tasks);
   const runCount = chain.completedCount ?? (completed ? 1 : 0);
@@ -84,7 +89,7 @@ export default function ChainScreen() {
     }
   }
 
-  const status = completed ? 'DONE' : active ? 'ACTIVE' : 'WAITING';
+  const status = completed ? 'DONE' : active ? 'ON TODAY' : 'PAUSED';
 
   return (
     <>
@@ -92,9 +97,9 @@ export default function ChainScreen() {
         style={[styles.safe, { backgroundColor: colors.bg }]}
         edges={['top', 'left', 'right', 'bottom']}
       >
-        <View style={styles.topBar}>
+        <View style={[styles.topBar, { paddingHorizontal: gutter }]}>
           <IconButton name="arrowLeft" onPress={() => router.back()} label="Back" />
-          <AppText variant="body" tone="muted">
+          <AppText variant="baseStrong" tone="muted">
             Chain
           </AppText>
           <IconButton
@@ -104,47 +109,56 @@ export default function ChainScreen() {
               router.push(`/chain/edit?id=${chain.id}`);
             }}
             label="Edit chain"
-            tone="text"
-            size={40}
+            size={42}
             iconSize={17}
           />
         </View>
 
         <ScrollView
           style={styles.flex}
-          contentContainerStyle={styles.scroll}
+          contentContainerStyle={[styles.scroll, { paddingHorizontal: gutter }]}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.inner}>
-            <Card style={styles.hero} depth="hero">
+          <View style={[styles.inner, { maxWidth: Math.min(maxContentWidth, 600) }]}>
+            <Card style={styles.hero} depth="hero" inverted>
               <View style={styles.heroTop}>
-                <AppText variant="eyebrow" tone={active ? 'strong' : 'faint'}>
-                  {status}
-                </AppText>
-                <DeadlineLabel deadline={chain.deadline} />
+                <View style={styles.heroLeftMeta}>
+                  <View style={styles.heroBadge}>
+                    <AppText variant="eyebrow" tone="onInk">
+                      {status}
+                    </AppText>
+                  </View>
+                  <DeadlineLabel inverted deadline={chain.deadline} />
+                </View>
+                <RingProgress progress={progress} size={46} strokeWidth={4} inverted>
+                  <AppText variant="baseStrong" tone="onInk">
+                    {done}
+                  </AppText>
+                </RingProgress>
               </View>
 
-              <AppText variant="taskTitle" style={styles.title}>
+              <AppText variant="taskTitle" tone="onInk" style={styles.title}>
                 {chain.title}
               </AppText>
 
               <View style={styles.progress}>
                 <SegmentedProgress
+                  inverted
                   total={chain.tasks.length}
                   done={done}
                   current={
                     next ? chain.tasks.findIndex((task) => task.id === next.id) : null
                   }
-                  height={4}
+                  height={5}
                 />
               </View>
               <View style={styles.progressRow}>
-                <AppText variant="base" tone="faint">
+                <AppText variant="base" tone="onInk" style={styles.dimOnInk}>
                   {done}/{chain.tasks.length} steps
                   {totalPlanned > 0 ? ` · ${totalPlanned} min` : ''}
                 </AppText>
                 {completed && chain.completedAt ? (
-                  <AppText variant="base" tone="faint">
+                  <AppText variant="base" tone="onInk" style={styles.dimOnInk}>
                     {runCount > 1 ? `${runCount}× · ` : ''}
                     {formatShortDate(chain.completedAt)}
                   </AppText>
@@ -152,7 +166,7 @@ export default function ChainScreen() {
               </View>
 
               {activeOther && !active ? (
-                <AppText variant="base" tone="faint" style={styles.note}>
+                <AppText variant="base" tone="onInk" style={styles.note}>
                   Starting this pauses {activeOther.title}.
                 </AppText>
               ) : null}
@@ -160,134 +174,185 @@ export default function ChainScreen() {
               {completed ? (
                 <View style={styles.primaryWrap}>
                   <Button
+                    variant="inverted"
                     label="Run again"
                     onPress={runAgain}
-                    icon={<Icon name="repeat" size={16} color={colors.onInk} />}
+                    icon={<Icon name="repeat" size={16} color={colors.strong} strokeWidth={2.2} />}
                   />
                 </View>
               ) : next ? (
                 <>
-                  <View style={[styles.nextBlock, { borderTopColor: colors.border }]}>
+                  <View style={styles.nextBlock}>
                     <View style={styles.nextTop}>
-                      <AppText variant="eyebrow" tone="faint">
+                      <AppText variant="eyebrow" tone="onInk" style={styles.dimOnInk}>
                         NEXT STEP
                       </AppText>
-                      <TimerTag minutes={next.minutes} tone="assigned" />
+                      <AppText variant="label" tone="onInk">
+                        {minutes}m
+                      </AppText>
                     </View>
-                    <AppText variant="taskTitleSmall" style={styles.nextTitle}>
+                    <AppText variant="taskTitleSmall" tone="onInk" style={styles.nextTitle}>
                       {next.title}
                     </AppText>
-                    <DeadlineLabel deadline={next.deadline} style={styles.nextDeadline} />
                   </View>
 
                   <View style={styles.primaryWrap}>
-                    <Button label="Start" onPress={start} right={`${minutes} min`} />
+                    <Button
+                      variant="inverted"
+                      label="Start now"
+                      icon={<Icon name="play" size={16} color={colors.strong} strokeWidth={2.3} />}
+                      onPress={start}
+                      right={`${minutes}m`}
+                    />
                   </View>
                 </>
               ) : null}
             </Card>
 
             <View style={styles.sectionHead}>
-              <AppText variant="eyebrow" tone="faint">
-                STEPS
-              </AppText>
-              <AppText variant="base" tone="faint">
-                {chain.tasks.length} {plural(chain.tasks.length, 'step')}
+              <AppText variant="section">Flow</AppText>
+              <AppText variant="label" tone="faint">
+                Tap circle to check / undo
               </AppText>
             </View>
 
-            <Card padded={false} style={styles.flowCard}>
+            <View style={styles.flow}>
               {chain.tasks.map((task, index) => {
                 const isNext = !completed && next?.id === task.id;
+                const isLast = index === chain.tasks.length - 1;
                 return (
-                  <View
+                  <ChainBlock
                     key={task.id}
-                    style={[
-                      styles.stepRow,
-                      index > 0 && {
-                        borderTopWidth: StyleSheet.hairlineWidth,
-                        borderTopColor: colors.border,
-                      },
-                    ]}
+                    hasTopSocket={index > 0}
+                    hasBottomStud={!isLast}
+                    inverted={isNext}
+                    done={task.done}
+                    variant={task.kind ?? 'task'}
                   >
-                    <PressableScale
-                      onPress={() => toggleStep(task.id, task.done)}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: task.done }}
-                      accessibilityLabel={
-                        task.done ? `Undo ${task.title}` : `Mark ${task.title} done`
-                      }
-                      hitSlop={8}
-                      scaleTo={0.9}
-                      style={styles.checkTarget}
-                    >
-                      <View
-                        style={[
-                          styles.stepMark,
-                          squircle(7),
-                          {
-                            borderColor:
-                              task.done || isNext ? colors.strong : colors.borderStrong,
-                            backgroundColor: task.done ? colors.strong : 'transparent',
-                          },
-                        ]}
+                    <View style={styles.stepRowInner}>
+                      <PressableScale
+                        onPress={() => toggleStep(task.id, task.done)}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: task.done }}
+                        accessibilityLabel={
+                          task.done ? `Undo ${task.title}` : `Mark ${task.title} done`
+                        }
+                        hitSlop={8}
+                        scaleTo={0.88}
+                        style={styles.checkTarget}
                       >
-                        {task.done ? (
-                          <Icon
-                            name="check"
-                            size={13}
-                            color={colors.bg}
-                            strokeWidth={2.4}
-                          />
-                        ) : (
-                          <AppText
-                            variant="baseStrong"
-                            tone={isNext ? 'strong' : 'faint'}
-                          >
-                            {index + 1}
-                          </AppText>
-                        )}
-                      </View>
-                    </PressableScale>
-
-                    <View style={styles.stepText}>
-                      <AppText
-                        variant={isNext ? 'bodyStrong' : 'body'}
-                        tone={task.done ? 'faint' : 'strong'}
-                        numberOfLines={3}
-                        style={task.done ? styles.stepDone : undefined}
-                      >
-                        {task.title}
-                      </AppText>
-                      {task.deadline || task.minutes ? (
-                        <View style={styles.stepMeta}>
-                          <DeadlineLabel deadline={task.deadline} />
-                          <TimerTag
-                            minutes={task.minutes}
-                            tone={isNext ? 'assigned' : 'quiet'}
-                          />
+                        <View
+                          style={[
+                            styles.stepMark,
+                            {
+                              borderColor: isNext
+                                ? colors.onInk
+                                : task.done
+                                  ? colors.strong
+                                  : colors.borderStrong,
+                              backgroundColor: isNext
+                                ? 'transparent'
+                                : task.done
+                                  ? colors.strong
+                                  : colors.tile,
+                            },
+                          ]}
+                        >
+                          {task.done ? (
+                            <Icon
+                              name="check"
+                              size={14}
+                              color={colors.bg}
+                              strokeWidth={2.5}
+                            />
+                          ) : task.kind === 'condition' ? (
+                            <AppText
+                              variant="label"
+                              tone={isNext ? 'onInk' : 'strong'}
+                              style={{ fontSize: 10 }}
+                            >
+                              IF
+                            </AppText>
+                          ) : task.kind === 'break' ? (
+                            <Icon
+                              name="clock"
+                              size={13}
+                              color={isNext ? colors.onInk : colors.strong}
+                              strokeWidth={2.2}
+                            />
+                          ) : (
+                            <AppText
+                              variant="baseStrong"
+                              tone={isNext ? 'onInk' : 'strong'}
+                            >
+                              {index + 1}
+                            </AppText>
+                          )}
                         </View>
+                      </PressableScale>
+
+                      <View style={styles.stepText}>
+                        <AppText
+                          variant={isNext ? 'cardTitle' : 'body'}
+                          tone={isNext ? 'onInk' : task.done ? 'faint' : 'strong'}
+                          numberOfLines={3}
+                          style={task.done ? styles.stepDone : undefined}
+                        >
+                          {task.title}
+                        </AppText>
+                        {task.deadline || task.minutes ? (
+                          <View style={styles.stepMeta}>
+                            <DeadlineLabel inverted={isNext} deadline={task.deadline} />
+                            {task.minutes ? (
+                              <AppText
+                                variant="label"
+                                tone={isNext ? 'onInk' : 'faint'}
+                                style={isNext ? styles.dimOnInk : undefined}
+                              >
+                                {task.minutes}m
+                              </AppText>
+                            ) : null}
+                          </View>
+                        ) : null}
+                      </View>
+
+                      {isNext ? (
+                        <View style={styles.nextBadge}>
+                          <AppText variant="eyebrow" tone="onInk">
+                            NEXT
+                          </AppText>
+                        </View>
+                      ) : task.done ? (
+                        <AppText variant="label" tone="faint">
+                          Undo
+                        </AppText>
                       ) : null}
                     </View>
-
-                    {isNext ? (
-                      <AppText variant="eyebrow" tone="faint">
-                        NEXT
-                      </AppText>
-                    ) : null}
-                  </View>
+                  </ChainBlock>
                 );
               })}
-            </Card>
+            </View>
 
             <View style={styles.actions}>
-              {active ? (
+              {!completed ? (
                 <TextButton
-                  label="Pause chain"
-                  tone="muted"
-                  onPress={() => {
-                    actions.setActiveChain(null);
+                  label={active ? 'Pause on Today' : 'Show on Today'}
+                  tone={active ? 'muted' : 'strong'}
+                  onPress={async () => {
                     haptics.select();
+                    if (active) {
+                      const ok = await confirm({
+                        title: 'Pause this chain?',
+                        message:
+                          'It stops showing as your main focus on Today. All steps stay saved.',
+                        primaryLabel: 'Pause',
+                        secondaryLabel: 'Keep active',
+                      });
+                      if (!ok) return;
+                      actions.setActiveChain(null);
+                    } else {
+                      actions.setActiveChain(chain.id);
+                    }
                   }}
                 />
               ) : null}
@@ -295,9 +360,16 @@ export default function ChainScreen() {
                 <TextButton
                   label="Reset steps"
                   tone="muted"
-                  onPress={() => {
-                    actions.repeatChain(chain.id, active);
+                  onPress={async () => {
                     haptics.select();
+                    const ok = await confirm({
+                      title: 'Reset all steps?',
+                      message: 'Every step in this chain will be marked undone.',
+                      primaryLabel: 'Reset',
+                      secondaryLabel: 'Cancel',
+                    });
+                    if (!ok) return;
+                    actions.repeatChain(chain.id, active);
                   }}
                 />
               ) : null}
@@ -319,7 +391,7 @@ export default function ChainScreen() {
       <ConfirmSheet
         visible={deleteOpen}
         title="Delete this chain?"
-        message="Its steps go too. Your streak stays."
+        message={`${chain.tasks.length} ${plural(chain.tasks.length, 'step')} removed. Your streak stays.`}
         primaryLabel="Delete chain"
         primaryStyle="danger"
         secondaryLabel="Keep chain"
@@ -346,35 +418,46 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingTop: 4,
-    minHeight: 48,
+    paddingTop: 6,
+    minHeight: 54,
   },
   scroll: {
-    paddingHorizontal: 20,
     paddingBottom: 44,
   },
   inner: {
     width: '100%',
-    maxWidth: 560,
     alignSelf: 'center',
   },
   hero: {
     marginTop: 12,
-    padding: 22,
+    padding: 24,
   },
   heroTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    minHeight: 24,
+  },
+  heroLeftMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  heroBadge: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(128, 128, 128, 0.24)',
+  },
+  dimOnInk: {
+    opacity: 0.72,
   },
   title: {
-    marginTop: 12,
+    marginTop: 14,
   },
   progress: {
-    marginTop: 20,
+    marginTop: 18,
   },
   progressRow: {
     flexDirection: 'row',
@@ -385,27 +468,25 @@ const styles = StyleSheet.create({
   },
   note: {
     marginTop: 10,
+    opacity: 0.72,
   },
   nextBlock: {
-    marginTop: 20,
-    paddingTop: 18,
+    marginTop: 18,
+    paddingTop: 16,
     borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(128, 128, 128, 0.28)',
   },
   nextTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    minHeight: 24,
   },
   nextTitle: {
-    marginTop: 6,
-  },
-  nextDeadline: {
-    marginTop: 6,
+    marginTop: 4,
   },
   primaryWrap: {
-    marginTop: 20,
+    marginTop: 18,
   },
   sectionHead: {
     flexDirection: 'row',
@@ -413,26 +494,30 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
     marginTop: 26,
-    marginBottom: 8,
-    paddingHorizontal: 4,
+    marginBottom: 12,
+    paddingHorizontal: 2,
   },
-  flowCard: {
-    overflow: 'hidden',
+  flow: {
+    paddingBottom: 4,
   },
-  stepRow: {
+  stepRowInner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    minHeight: 58,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
+  },
+  nextBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(128, 128, 128, 0.28)',
   },
   checkTarget: {
-    paddingVertical: 6,
+    paddingVertical: 2,
   },
   stepMark: {
-    width: 28,
-    height: 28,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
@@ -456,11 +541,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 18,
-    marginTop: 18,
+    marginTop: 20,
   },
   delete: {
     alignSelf: 'center',
-    marginTop: 30,
+    marginTop: 28,
   },
   missing: {
     flex: 1,

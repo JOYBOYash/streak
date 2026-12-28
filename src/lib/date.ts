@@ -121,6 +121,14 @@ export function formatShortDate(value: number | Date) {
   return `${WEEKDAYS_SHORT[date.getDay()]} ${date.getDate()} ${MONTHS_SHORT[date.getMonth()]}`;
 }
 
+export function formatMonthYear(year: number, monthIndex: number) {
+  return `${MONTHS[monthIndex]} ${year}`;
+}
+
+export function shortMonthName(monthIndex: number) {
+  return MONTHS_SHORT[monthIndex];
+}
+
 export function dayKey(value: number | Date) {
   const date = new Date(value);
   return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;

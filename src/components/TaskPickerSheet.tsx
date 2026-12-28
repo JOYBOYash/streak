@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useHaptics } from '@/lib/haptics';
 import { plural } from '@/lib/format';
@@ -7,6 +7,7 @@ import { useTheme } from '@/theme';
 import { AppText } from './AppText';
 import { BottomSheet } from './BottomSheet';
 import { Icon } from './Icon';
+import { Illustration } from './Illustration';
 import { ListGroup, ListRow } from './List';
 
 export function TaskPickerSheet({
@@ -30,9 +31,12 @@ export function TaskPickerSheet({
   return (
     <BottomSheet visible={visible} onClose={onClose} title="Pick one task" scroll>
       {tasks.length === 0 ? (
-        <AppText variant="base" tone="muted" style={styles.empty}>
-          No tasks yet.
-        </AppText>
+        <View style={styles.emptyWrap}>
+          <Illustration name="empty-tasks" size={118} />
+          <AppText variant="base" tone="muted" style={styles.empty}>
+            No tasks yet.
+          </AppText>
+        </View>
       ) : (
         <ListGroup>
           {tasks.map((task, index) => {
@@ -77,8 +81,13 @@ export function TaskPickerSheet({
 }
 
 const styles = StyleSheet.create({
+  emptyWrap: {
+    alignItems: 'center',
+    paddingVertical: 14,
+    gap: 6,
+  },
   empty: {
-    paddingBottom: 16,
+    textAlign: 'center',
   },
   addGroup: {
     marginTop: 12,

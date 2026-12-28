@@ -3,6 +3,7 @@ import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import type { ReactNode } from 'react';
 
 import { useTheme } from '@/theme';
+import { useResponsive } from '@/theme/layout';
 
 type ScreenProps = {
   children: ReactNode;
@@ -17,9 +18,10 @@ export function Screen({
   scroll = true,
   contentContainerStyle,
   edges = ['top', 'left', 'right'],
-  bottomPadding = 32,
+  bottomPadding = 40,
 }: ScreenProps) {
   const { colors } = useTheme();
+  const { gutter, maxContentWidth } = useResponsive();
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={edges}>
@@ -28,17 +30,26 @@ export function Screen({
           style={styles.flex}
           contentContainerStyle={[
             styles.content,
-            { paddingBottom: bottomPadding },
+            { paddingHorizontal: gutter, paddingBottom: bottomPadding },
             contentContainerStyle,
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.inner}>{children}</View>
+          <View style={[styles.inner, { maxWidth: maxContentWidth }]}>{children}</View>
         </ScrollView>
       ) : (
-        <View style={[styles.content, styles.flex, contentContainerStyle]}>
-          <View style={[styles.inner, styles.flex]}>{children}</View>
+        <View
+          style={[
+            styles.content,
+            styles.flex,
+            { paddingHorizontal: gutter },
+            contentContainerStyle,
+          ]}
+        >
+          <View style={[styles.inner, styles.flex, { maxWidth: maxContentWidth }]}>
+            {children}
+          </View>
         </View>
       )}
     </SafeAreaView>
@@ -49,12 +60,10 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   flex: { flex: 1 },
   content: {
-    paddingHorizontal: 20,
-    paddingTop: 10,
+    paddingTop: 12,
   },
   inner: {
     width: '100%',
-    maxWidth: 620,
     alignSelf: 'center',
   },
 });

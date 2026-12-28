@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button, IconButton } from '@/components/Button';
 import { type IconName } from '@/components/Icon';
+import { Illustration } from '@/components/Illustration';
 import { ListGroup, ListRow } from '@/components/List';
 import { useTheme } from '@/theme';
 
@@ -62,6 +63,10 @@ export default function HowItWorksScreen() {
             One thing{'\n'}at a time.
           </AppText>
 
+          <View style={styles.artWrap}>
+            <Illustration name="focus-momentum" size={168} />
+          </View>
+
           <ListGroup style={styles.card}>
             {ROWS.map((row, index) => (
               <ListRow
@@ -114,7 +119,11 @@ const styles = StyleSheet.create({
     paddingTop: 14,
   },
   title: {
-    marginBottom: 24,
+    marginBottom: 14,
+  },
+  artWrap: {
+    alignItems: 'center',
+    marginBottom: 20,
   },
   card: {
     marginTop: 0,

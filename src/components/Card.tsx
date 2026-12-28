@@ -10,29 +10,38 @@ export function Card({
   style,
   padded = true,
   depth = 'card',
+  inverted = false,
+  decor,
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   padded?: boolean;
   depth?: DepthLevel;
+  inverted?: boolean;
   decor?: ReactNode;
 }) {
   const { colors, scheme } = useTheme();
+  const radius = depth === 'hero' ? radii.hero : radii.card;
 
   return (
     <View
       style={[
         styles.base,
-        squircle(radii.card),
+        squircle(radius),
         {
-          backgroundColor: colors.node,
-          borderColor: colors.border,
+          backgroundColor: inverted ? colors.ink : colors.node,
+          borderColor: inverted ? colors.ink : colors.border,
         },
         depthStyle(scheme, depth),
         padded && styles.padded,
         style,
       ]}
     >
+      {decor ? (
+        <View pointerEvents="none" style={[styles.decor, squircle(radius)]}>
+          {decor}
+        </View>
+      ) : null}
       {children}
     </View>
   );
@@ -44,5 +53,13 @@ const styles = StyleSheet.create({
   },
   padded: {
     padding: 20,
+  },
+  decor: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    overflow: 'hidden',
   },
 });

@@ -14,7 +14,12 @@ export function buildReminderPlan(state: PracticeState): ReminderPlan {
   const step = chain ? nextChainTask(chain) : null;
   const quick = focusTask(state);
   const goal = todayGoal(state.sessions, settings.dailyGoalMinutes);
-  const streak = practiceStreak(state.sessions, settings.dailyGoalMinutes);
+  const streak = practiceStreak(
+    state.sessions,
+    settings.dailyGoalMinutes,
+    Date.now(),
+    settings.goalDays,
+  );
 
   return {
     morning: {

@@ -156,9 +156,9 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   row: {
-    minHeight: 52,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
+    minHeight: 56,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,

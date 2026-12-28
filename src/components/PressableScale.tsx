@@ -8,7 +8,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { useReducedMotion } from '@/lib/motion';
+import { EASE_IN_OUT, EASE_SMOOTH, MOTION_DURATION, useReducedMotion } from '@/lib/motion';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -35,12 +35,12 @@ export function PressableScale({
 
   function animate(toValue: number) {
     if (reduced) return;
-    Animated.spring(progress, {
+    progress.stopAnimation();
+    Animated.timing(progress, {
       toValue,
+      duration: toValue === 1 ? MOTION_DURATION.pressIn : MOTION_DURATION.pressOut,
+      easing: toValue === 1 ? EASE_IN_OUT : EASE_SMOOTH,
       useNativeDriver: Platform.OS !== 'web',
-      stiffness: toValue === 1 ? 500 : 320,
-      damping: toValue === 1 ? 32 : 24,
-      mass: 0.6,
     }).start();
   }
 
@@ -65,8 +65,9 @@ export function PressableScale({
       }}
       style={[
         style,
+        Platform.OS === 'web' && !disabled ? ({ cursor: 'pointer' } as ViewStyle) : null,
         pressed && !disabled && pressedStyle,
-        disabled && { opacity: 0.5 },
+        disabled && { opacity: 0.45 },
         { transform: [{ scale }] },
       ]}
     >

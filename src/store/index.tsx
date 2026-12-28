@@ -10,14 +10,20 @@ import {
   type ReactNode,
 } from 'react';
 
+import { challengeYearFor, resolveDayNumberFor } from '@/lib/challenge';
+import { dayKey, startOfDay } from '@/lib/date';
 import { newId } from '@/lib/ids';
 import { activeTasks } from '@/lib/selectors';
 import type {
   ActiveSession,
   Appearance,
   Chain,
+  ChainBlockKind,
+  ChainCondition,
   ChainInput,
   ChainTask,
+  ChallengeCheckIn,
+  ChallengeState,
   PracticeState,
   Session,
   SessionLength,
@@ -40,8 +46,11 @@ const initialSettings: Settings = {
   eveningReminderHour: 20,
   eveningReminderMinute: 0,
   lastDuration: 25,
-  dailyGoalMinutes: 10,
+  dailyGoalMinutes: 5,
+  goalDays: [0, 1, 2, 3, 4, 5, 6],
   checkInEnabled: false,
+  badDayDate: null,
+  goalBumpDismissedAt: null,
 };
 
 const initialState: PracticeState = {
@@ -54,16 +63,22 @@ const initialState: PracticeState = {
   focusTaskId: null,
   activeSession: null,
   settings: initialSettings,
+  challenge: null,
 };
 
 type NewTaskInput = {
   title: string;
   steps: string[];
+  scheduledDate?: number | null;
+  plannedMinutes?: number | null;
 };
 
 type StoreActions = {
   addTask: (input: NewTaskInput) => Task;
-  updateTask: (id: string, patch: Partial<Pick<Task, 'title'>>) => void;
+  updateTask: (
+    id: string,
+    patch: Partial<Pick<Task, 'title' | 'scheduledDate' | 'plannedMinutes'>>,
+  ) => void;
   deleteTask: (id: string) => void;
   setFocusTask: (id: string | null) => void;
   addStep: (taskId: string, title: string) => void;
@@ -86,6 +101,10 @@ type StoreActions = {
   setActiveSession: (session: ActiveSession | null) => void;
   completeOnboarding: () => void;
   updateSettings: (patch: Partial<Settings>) => void;
+  joinChallenge: (resolution: string) => void;
+  dismissChallengePrompt: () => void;
+  logChallengeCheckIn: (photoUri: string | null, dayMs?: number) => void;
+  leaveChallenge: () => void;
   resetPractice: () => void;
 };
 
@@ -119,8 +138,8 @@ function readDeadline(value: unknown): number | null {
 
 function readSessionLength(value: unknown): SessionLength | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null;
-  const rounded = Math.round(value / 5) * 5;
-  return rounded >= 5 && rounded <= 120 ? rounded : null;
+  const rounded = Math.round(value);
+  return rounded >= 1 && rounded <= 120 ? rounded : null;
 }
 
 function normalizeActiveSession(value: unknown): ActiveSession | null {
@@ -180,8 +199,59 @@ function normalizeTasks(value: unknown): Task[] {
         typeof task.completedAt === 'number' && Number.isFinite(task.completedAt)
           ? task.completedAt
           : null,
+      scheduledDate: readDeadline(task.scheduledDate),
+      plannedMinutes: readSessionLength(task.plannedMinutes),
     }))
     .filter((task) => task.title.length > 0);
+}
+
+function normalizeCondition(value: unknown): ChainCondition | null {
+  if (!isRecord(value)) return null;
+  const threshold = Math.min(120, Math.max(1, Math.round(readNumber(value.thresholdMinutes, 30))));
+  const thenAction: ChainCondition['thenAction'] =
+    value.thenAction === 'finish' ? 'finish' : 'next';
+  const elseAction: ChainCondition['elseAction'] =
+    value.elseAction === 'break' || value.elseAction === 'retry'
+      ? value.elseAction
+      : 'add_time';
+  const elseMinutes = Math.min(
+    120,
+    Math.max(1, Math.round(readNumber(value.elseMinutes, 15))),
+  );
+  const retryTarget: ChainCondition['retryTarget'] =
+    value.retryTarget === 'previous' ? 'previous' : 'current';
+  const retryStepIndex =
+    typeof value.retryStepIndex === 'number' &&
+    Number.isInteger(value.retryStepIndex) &&
+    value.retryStepIndex >= 0
+      ? value.retryStepIndex
+      : null;
+  return {
+    thresholdMinutes: threshold,
+    thenAction,
+    elseAction,
+    elseMinutes,
+    retryTarget,
+    retryStepIndex,
+  };
+}
+
+function normalizeGoalDays(value: unknown): number[] {
+  if (!Array.isArray(value)) return [0, 1, 2, 3, 4, 5, 6];
+  const unique = Array.from(
+    new Set(
+      value.filter(
+        (item): item is number =>
+          typeof item === 'number' && Number.isInteger(item) && item >= 0 && item <= 6,
+      ),
+    ),
+  ).sort((a, b) => a - b);
+  return unique.length > 0 ? unique : [0, 1, 2, 3, 4, 5, 6];
+}
+
+function normalizeBlockKind(value: unknown): ChainBlockKind {
+  if (value === 'condition' || value === 'break') return value;
+  return 'task';
 }
 
 function normalizeChainTasks(value: unknown): ChainTask[] {
@@ -190,6 +260,8 @@ function normalizeChainTasks(value: unknown): ChainTask[] {
     .filter(isRecord)
     .map((task) => {
       const done = readBoolean(task.done);
+      const kind = normalizeBlockKind(task.kind);
+      const condition = kind === 'condition' ? normalizeCondition(task.condition) : null;
       return {
         id: readString(task.id, newId('chain-step')),
         title: readString(task.title).trim(),
@@ -200,9 +272,11 @@ function normalizeChainTasks(value: unknown): ChainTask[] {
             : null,
         deadline: readDeadline(task.deadline),
         minutes: readSessionLength(task.minutes),
+        kind,
+        condition,
       };
     })
-    .filter((task) => task.title.length > 0);
+    .filter((task) => task.title.length > 0 || task.kind === 'condition');
 }
 
 function normalizeChains(value: unknown): Chain[] {
@@ -275,9 +349,45 @@ function normalizeSettings(value: unknown): Settings {
     lastDuration,
     dailyGoalMinutes: Math.min(
       120,
-      Math.max(5, Math.round(readNumber(value.dailyGoalMinutes, 10))),
+      Math.max(5, Math.round(readNumber(value.dailyGoalMinutes, 5))),
     ),
+    goalDays: normalizeGoalDays(value.goalDays),
     checkInEnabled: readBoolean(value.checkInEnabled, false),
+    badDayDate:
+      typeof value.badDayDate === 'number' && Number.isFinite(value.badDayDate)
+        ? value.badDayDate
+        : null,
+    goalBumpDismissedAt:
+      typeof value.goalBumpDismissedAt === 'number' && Number.isFinite(value.goalBumpDismissedAt)
+        ? value.goalBumpDismissedAt
+        : null,
+  };
+}
+
+function normalizeChallenge(value: unknown): ChallengeState | null {
+  if (!isRecord(value)) return null;
+  const rawCheckIns = Array.isArray(value.checkIns) ? value.checkIns : [];
+  const byDayKey = new Map<string, ChallengeCheckIn>();
+  for (const item of rawCheckIns) {
+    if (!isRecord(item)) continue;
+    const key = readString(item.dayKey).trim();
+    if (!key) continue;
+    const dayNumber = Math.min(21, Math.max(1, Math.round(readNumber(item.dayNumber, 1))));
+    const completedAt = readNumber(item.completedAt, Date.now());
+    const photoUri = typeof item.photoUri === 'string' && item.photoUri.length > 0 ? item.photoUri : null;
+    byDayKey.set(key, { dayKey: key, dayNumber, completedAt, photoUri });
+  }
+  const checkIns = [...byDayKey.values()].sort((a, b) => a.completedAt - b.completedAt);
+  const year = Math.round(readNumber(value.year, challengeYearFor()));
+  const resolution = readString(value.resolution).trim();
+  const active = readBoolean(value.active) && resolution.length > 0;
+  return {
+    active,
+    year,
+    resolution,
+    joinedAt: readNumber(value.joinedAt, Date.now()),
+    dismissedPrompt: readBoolean(value.dismissedPrompt),
+    checkIns,
   };
 }
 
@@ -307,6 +417,7 @@ function normalizeState(value: unknown): PracticeState {
     focusTaskId,
     activeSession: normalizeActiveSession(value.activeSession),
     settings,
+    challenge: normalizeChallenge(value.challenge),
   };
 }
 
@@ -370,6 +481,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const addTask = useCallback((input: NewTaskInput) => {
     const now = Date.now();
+    const todayStart = startOfDay(now);
+    const normalizedSchedule =
+      typeof input.scheduledDate === 'number' && startOfDay(input.scheduledDate) >= todayStart
+        ? startOfDay(input.scheduledDate)
+        : null;
     const task: Task = {
       id: newId('task'),
       title: input.title.trim(),
@@ -380,26 +496,48 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       done: false,
       createdAt: now,
       completedAt: null,
+      scheduledDate: normalizedSchedule,
+      plannedMinutes: input.plannedMinutes ?? null,
     };
 
-    setState((current) => ({
-      ...current,
-      tasks: [...current.tasks, task],
-      focusTaskId: current.focusTaskId ?? task.id,
-    }));
+    setState((current) => {
+      const isFuture =
+        typeof task.scheduledDate === 'number' &&
+        startOfDay(task.scheduledDate) > todayStart;
+      return {
+        ...current,
+        tasks: [...current.tasks, task],
+        focusTaskId: isFuture ? current.focusTaskId : (current.focusTaskId ?? task.id),
+      };
+    });
     return task;
   }, []);
 
-  const updateTask = useCallback((id: string, patch: Partial<Pick<Task, 'title'>>) => {
-    setState((current) => ({
-      ...current,
-      tasks: current.tasks.map((task) => {
-        if (task.id !== id) return task;
-        const title = patch.title?.trim() ?? task.title;
-        return { ...task, ...patch, title: title || task.title };
-      }),
-    }));
-  }, []);
+  const updateTask = useCallback(
+    (
+      id: string,
+      patch: Partial<Pick<Task, 'title' | 'scheduledDate' | 'plannedMinutes'>>,
+    ) => {
+      const todayStart = startOfDay(Date.now());
+      setState((current) => ({
+        ...current,
+        tasks: current.tasks.map((task) => {
+          if (task.id !== id) return task;
+          const title = patch.title?.trim() ?? task.title;
+          let scheduledDate = task.scheduledDate;
+          if ('scheduledDate' in patch) {
+            if (patch.scheduledDate === null || patch.scheduledDate === undefined) {
+              scheduledDate = null;
+            } else if (startOfDay(patch.scheduledDate) >= todayStart) {
+              scheduledDate = startOfDay(patch.scheduledDate);
+            }
+          }
+          return { ...task, ...patch, scheduledDate, title: title || task.title };
+        }),
+      }));
+    },
+    [],
+  );
 
   const deleteTask = useCallback((id: string) => {
     setState((current) => {
@@ -503,8 +641,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           completedAt: task.done ? (task.completedAt ?? now) : null,
           deadline: task.deadline,
           minutes: task.minutes ?? null,
+          kind: task.kind ?? 'task',
+          condition: task.kind === 'condition' ? (task.condition ?? null) : null,
         }))
-        .filter((task) => task.title.length > 0),
+        .filter((task) => task.title.length > 0 || task.kind === 'condition'),
       deadline: input.deadline,
       createdAt: now,
       completedAt: null,
@@ -532,8 +672,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           completedAt: task.done ? (task.completedAt ?? Date.now()) : null,
           deadline: task.deadline,
           minutes: task.minutes ?? null,
+          kind: task.kind ?? 'task',
+          condition: task.kind === 'condition' ? (task.condition ?? null) : null,
         }))
-        .filter((task) => task.title.length > 0);
+        .filter((task) => task.title.length > 0 || task.kind === 'condition');
 
       const complete = tasks.length > 0 && tasks.every((task) => task.done);
       const chains = current.chains.map((chain) => {
@@ -774,16 +916,99 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
-  const resetPractice = useCallback(() => {
+  const joinChallenge = useCallback((resolution: string) => {
+    const trimmed = resolution.trim();
+    if (!trimmed) return;
+    const now = Date.now();
+    setState((current) => {
+      const existing = current.challenge;
+      return {
+        ...current,
+        challenge: {
+          active: true,
+          year: existing?.year ?? challengeYearFor(now),
+          resolution: trimmed,
+          joinedAt: existing?.joinedAt ?? now,
+          dismissedPrompt: true,
+          checkIns: existing?.checkIns ?? [],
+        },
+      };
+    });
+  }, []);
+
+  const dismissChallengePrompt = useCallback(() => {
+    const now = Date.now();
+    setState((current) => {
+      const existing = current.challenge;
+      return {
+        ...current,
+        challenge: {
+          active: existing?.active ?? false,
+          year: existing?.year ?? challengeYearFor(now),
+          resolution: existing?.resolution ?? '',
+          joinedAt: existing?.joinedAt ?? now,
+          dismissedPrompt: true,
+          checkIns: existing?.checkIns ?? [],
+        },
+      };
+    });
+  }, []);
+
+  const logChallengeCheckIn = useCallback((photoUri: string | null, dayMs = Date.now()) => {
+    const key = dayKey(dayMs);
+    setState((current) => {
+      const existing = current.challenge;
+      if (!existing || !existing.active) return current;
+      const dayNumber = resolveDayNumberFor(existing, dayMs);
+      const entry: ChallengeCheckIn = {
+        dayKey: key,
+        dayNumber,
+        completedAt: dayMs,
+        photoUri,
+      };
+      const filtered = existing.checkIns.filter((item) => item.dayKey !== key);
+      return {
+        ...current,
+        challenge: {
+          ...existing,
+          checkIns: [...filtered, entry].sort((a, b) => a.completedAt - b.completedAt),
+        },
+      };
+    });
+  }, []);
+
+  const leaveChallenge = useCallback(() => {
+    const now = Date.now();
     setState((current) => ({
       ...current,
+      challenge: {
+        active: false,
+        year: challengeYearFor(now),
+        resolution: '',
+        joinedAt: now,
+        dismissedPrompt: true,
+        checkIns: [],
+      },
+    }));
+  }, []);
+
+  const resetPractice = useCallback(() => {
+    void AsyncStorage.multiRemove([STORAGE_KEY, LEGACY_KEY]).catch(() => {});
+    setState({
+      ...initialState,
+      onboarded: false,
       tasks: [],
       chains: [],
       activeChainId: null,
       sessions: [],
       focusTaskId: null,
       activeSession: null,
-    }));
+      challenge: null,
+      settings: {
+        ...initialSettings,
+        goalDays: [...initialSettings.goalDays],
+      },
+    });
   }, []);
 
   const actions = useMemo(
@@ -808,6 +1033,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setActiveSession,
       completeOnboarding,
       updateSettings,
+      joinChallenge,
+      dismissChallengePrompt,
+      logChallengeCheckIn,
+      leaveChallenge,
       resetPractice,
     }),
     [
@@ -831,6 +1060,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setActiveSession,
       completeOnboarding,
       updateSettings,
+      joinChallenge,
+      dismissChallengePrompt,
+      logChallengeCheckIn,
+      leaveChallenge,
       resetPractice,
     ],
   );

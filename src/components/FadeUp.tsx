@@ -1,19 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   Animated,
-  Easing,
   Platform,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
 
-import { useReducedMotion } from '@/lib/motion';
-import { motion } from '@/theme/tokens';
+import { EASE_SMOOTH, MOTION_DURATION, useReducedMotion } from '@/lib/motion';
 
 export function FadeUp({
   children,
   delay = 0,
-  distance = 8,
+  distance = 10,
   style,
 }: {
   children: ReactNode;
@@ -31,9 +29,9 @@ export function FadeUp({
     }
     Animated.timing(progress, {
       toValue: 1,
-      duration: motion.enter,
+      duration: MOTION_DURATION.enter,
       delay,
-      easing: Easing.bezier(0.2, 0.7, 0.3, 1),
+      easing: EASE_SMOOTH,
       useNativeDriver: Platform.OS !== 'web',
     }).start();
   }, [delay, progress, reduced]);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { EASE_IN_OUT, MOTION_DURATION, useReducedMotion } from '@/lib/motion';
 import { useTheme } from '@/theme';
 
 export function SoftSwitch({
@@ -13,15 +14,21 @@ export function SoftSwitch({
   label: string;
 }) {
   const { colors, scheme } = useTheme();
+  const reduced = useReducedMotion();
   const [progress] = useState(() => new Animated.Value(value ? 1 : 0));
 
   useEffect(() => {
+    if (reduced) {
+      progress.setValue(value ? 1 : 0);
+      return;
+    }
     Animated.timing(progress, {
       toValue: value ? 1 : 0,
-      duration: 160,
+      duration: MOTION_DURATION.toggle,
+      easing: EASE_IN_OUT,
       useNativeDriver: Platform.OS !== 'web',
     }).start();
-  }, [progress, value]);
+  }, [progress, reduced, value]);
 
   const translateX = progress.interpolate({
     inputRange: [0, 1],

@@ -13,6 +13,8 @@ import { FadeUp } from '@/components/FadeUp';
 import { Icon } from '@/components/Icon';
 import { PressableScale } from '@/components/PressableScale';
 import { ProgressLine, SegmentedProgress } from '@/components/ProgressLine';
+import { RingProgress } from '@/components/RingProgress';
+import { TimerEdgeGlow } from '@/components/TimerEdgeGlow';
 import { TimerTag } from '@/components/TimerTag';
 import { formatTimer, plural } from '@/lib/format';
 import { useHaptics } from '@/lib/haptics';
@@ -32,6 +34,9 @@ import {
 import { useStore } from '@/store';
 import type { ActiveSession, SessionLength } from '@/store/types';
 import { useTheme } from '@/theme';
+import { depthStyle, squircle } from '@/theme/depth';
+import { useResponsive } from '@/theme/layout';
+import { radii } from '@/theme/tokens';
 
 type Phase = 'session' | 'review';
 type RunState = 'running' | 'paused';
@@ -138,8 +143,10 @@ function formatSessionSeconds(seconds: number) {
 export default function FocusScreen() {
   const params = useLocalSearchParams<{ minutes?: string }>();
   const { state, actions } = useStore();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  const { width: winWidth, isCompact, gutter } = useResponsive();
   const haptics = useHaptics();
+  const dialSize = Math.min(286, Math.max(216, winWidth - 88));
 
   const chain = selectActiveChain(state);
   const chainStep = chain ? nextChainTask(chain) : null;
@@ -242,8 +249,26 @@ export default function FocusScreen() {
   const plannedSeconds = totalMinutes * 60;
   const remaining = Math.max(0, plannedSeconds - elapsed);
   const timeUp = phase === 'session' && elapsed >= plannedSeconds;
+  const nearEndThreshold = Math.min(60, Math.max(20, plannedSeconds * 0.2));
+  const nearEndActive =
+    phase === 'session' &&
+    !gateOpen &&
+    !breakOpen &&
+    Boolean(activeTarget) &&
+    remaining <= nearEndThreshold;
+  const nearEndIntensity = !nearEndActive
+    ? 0
+    : timeUp
+      ? 1
+      : Math.min(1, Math.max(0.25, 1 - remaining / nearEndThreshold));
   const goal = todayGoal(state.sessions, state.settings.dailyGoalMinutes);
-  const streak = practiceStreak(state.sessions, state.settings.dailyGoalMinutes);
+  const [mountedAt] = useState(() => Date.now());
+  const streak = practiceStreak(
+    state.sessions,
+    state.settings.dailyGoalMinutes,
+    mountedAt,
+    state.settings.goalDays,
+  );
 
   const finishSession = useCallback(
     (didComplete: boolean) => {
@@ -271,18 +296,36 @@ export default function FocusScreen() {
 
       if (current.kind === 'chain' && current.chainId && current.chainTaskId) {
         const chainNow = state.chains.find((item) => item.id === current.chainId) ?? null;
+        const currentIdx = chainNow
+          ? chainNow.tasks.findIndex((task) => task.id === current.chainTaskId)
+          : -1;
+        const followingBlock =
+          chainNow && currentIdx >= 0 ? chainNow.tasks[currentIdx + 1] ?? null : null;
+        const followingConditionMet =
+          didComplete &&
+          followingBlock?.kind === 'condition' &&
+          followingBlock.condition &&
+          seconds / 60 >= followingBlock.condition.thresholdMinutes;
+        const autoDoneIds = new Set<string>([current.chainTaskId]);
+        if (followingConditionMet && followingBlock) {
+          autoDoneIds.add(followingBlock.id);
+        }
+
         const wasLast = chainNow
-          ? chainNow.tasks.every((task) => task.done || task.id === current.chainTaskId)
+          ? chainNow.tasks.every((task) => task.done || autoDoneIds.has(task.id))
           : false;
         const next = chainNow
-          ? chainNow.tasks.find((task) => !task.done && task.id !== current.chainTaskId) ?? null
+          ? chainNow.tasks.find((task) => !task.done && !autoDoneIds.has(task.id)) ?? null
           : null;
         const stepsDone = chainNow
-          ? chainNow.tasks.filter((task) => task.done).length + (didComplete ? 1 : 0)
+          ? chainNow.tasks.filter((task) => task.done || autoDoneIds.has(task.id)).length
           : current.stepsDone;
 
         if (didComplete) {
           actions.completeChainStep(current.chainId, current.chainTaskId);
+          if (followingConditionMet && followingBlock) {
+            actions.completeChainStep(current.chainId, followingBlock.id);
+          }
         }
 
         setOutcome({
@@ -719,10 +762,87 @@ export default function FocusScreen() {
     );
   }
 
+  function handleRetryFromRule() {
+    if (!activeTarget || activeTarget.kind !== 'chain' || !activeTarget.chainId) {
+      addTime(totalMinutes);
+      return;
+    }
+    const chainNow = state.chains.find((c) => c.id === activeTarget.chainId) ?? null;
+    const stepIdx =
+      chainNow && activeTarget.chainTaskId
+        ? chainNow.tasks.findIndex((t) => t.id === activeTarget.chainTaskId)
+        : -1;
+    const nextBlock = chainNow && stepIdx >= 0 ? chainNow.tasks[stepIdx + 1] ?? null : null;
+    const rule = nextBlock?.kind === 'condition' ? nextBlock.condition : null;
+    if (
+      chainNow &&
+      rule &&
+      typeof rule.retryStepIndex === 'number' &&
+      rule.retryStepIndex >= 0 &&
+      rule.retryStepIndex <= stepIdx &&
+      chainNow.tasks[rule.retryStepIndex]?.kind !== 'condition'
+    ) {
+      if (rule.retryStepIndex === stepIdx) {
+        addTime(totalMinutes);
+        return;
+      }
+      for (let i = rule.retryStepIndex; i < stepIdx; i += 1) {
+        const block = chainNow.tasks[i];
+        if (block?.done) {
+          actions.toggleChainStep(chainNow.id, block.id);
+        }
+      }
+      finishSession(false);
+      return;
+    }
+    if (rule?.retryTarget === 'previous' && chainNow && stepIdx > 0) {
+      let prevIdx = stepIdx - 1;
+      while (prevIdx >= 0 && chainNow.tasks[prevIdx]?.kind === 'condition') {
+        prevIdx -= 1;
+      }
+      if (prevIdx >= 0) {
+        for (let i = prevIdx; i < stepIdx; i += 1) {
+          const block = chainNow.tasks[i];
+          if (block?.done) {
+            actions.toggleChainStep(chainNow.id, block.id);
+          }
+        }
+        finishSession(false);
+        return;
+      }
+    }
+    addTime(totalMinutes);
+  }
+
   function renderSession() {
     if (!activeTarget) return null;
 
-    const stageLabel = timeUp ? "TIME'S UP" : runState === 'paused' ? 'PAUSED' : 'FOCUS';
+    const currentChain =
+      activeTarget.kind === 'chain' && activeTarget.chainId
+        ? state.chains.find((c) => c.id === activeTarget.chainId) ?? null
+        : null;
+    const currentStepIdx =
+      currentChain && activeTarget.chainTaskId
+        ? currentChain.tasks.findIndex((t) => t.id === activeTarget.chainTaskId)
+        : -1;
+    const currentBlock =
+      currentChain && currentStepIdx >= 0 ? currentChain.tasks[currentStepIdx] : null;
+    const followingBlock =
+      currentChain && currentStepIdx >= 0 ? currentChain.tasks[currentStepIdx + 1] ?? null : null;
+    const pendingRule =
+      followingBlock?.kind === 'condition' && followingBlock.condition
+        ? followingBlock.condition
+        : null;
+    const ruleMet = pendingRule ? elapsed / 60 >= pendingRule.thresholdMinutes : true;
+    const isBreakBlock = currentBlock?.kind === 'break';
+
+    const stageLabel = timeUp
+      ? "TIME'S UP"
+      : runState === 'paused'
+        ? 'PAUSED'
+        : isBreakBlock
+          ? 'BREAK'
+          : 'FOCUS';
     const sessionStatus = timeUp
       ? null
       : runState === 'paused'
@@ -735,84 +855,101 @@ export default function FocusScreen() {
 
     return (
       <>
-        <View style={styles.sessionTop}>
+        <View style={[styles.sessionTop, { paddingHorizontal: gutter }]}>
           <IconButton
             name="close"
             onPress={openEndConfirm}
             label="Stop session"
-            size={40}
+            size={42}
             iconSize={18}
           />
-          <AppText variant="base" tone="faint" numberOfLines={1} style={styles.sessionTopText}>
-            {activeTarget.kind === 'chain'
-              ? `${activeTarget.chainTitle} · ${activeTarget.stepIndex + 1}/${activeTarget.stepCount}`
-              : 'One thing'}
-          </AppText>
+          <View style={[styles.sessionChip, { backgroundColor: colors.tile }]}>
+            <AppText variant="label" tone="strong" numberOfLines={1}>
+              {activeTarget.kind === 'chain'
+                ? `${activeTarget.chainTitle} · ${activeTarget.stepIndex + 1}/${activeTarget.stepCount}`
+                : 'One thing'}
+            </AppText>
+          </View>
           <View style={styles.topSpacer} />
         </View>
 
-        <View style={styles.sessionBody}>
-          <AppText variant="taskTitle" numberOfLines={2} style={styles.sessionTitle}>
+        <View style={[styles.sessionBody, { paddingHorizontal: gutter }]}>
+          <AppText
+            variant={isCompact ? 'taskTitleSmall' : 'taskTitle'}
+            numberOfLines={2}
+            style={styles.sessionTitle}
+          >
             {activeTarget.title}
           </AppText>
 
-          <View style={styles.timerBlock}>
-            <AppText variant="eyebrow" tone="faint" style={styles.stageLabel}>
-              {stageLabel}
-            </AppText>
-            <AppText variant="timer" style={styles.timerValue}>
-              {formatTimer(remaining)}
-            </AppText>
-            <View style={styles.sessionProgress}>
-              <ProgressLine
-                progress={plannedSeconds === 0 ? 0 : elapsed / plannedSeconds}
-                height={3}
-                tone="accent"
-              />
-            </View>
-            <View style={styles.statusSlot}>
-              {sessionStatus ? (
-                <AppText variant="base" tone="faint">
-                  {sessionStatus}
+          <View style={styles.dialWrap}>
+            <RingProgress
+              progress={plannedSeconds === 0 ? 0 : elapsed / plannedSeconds}
+              size={dialSize}
+              strokeWidth={12}
+            >
+              <View style={styles.dialInner}>
+                <AppText variant="eyebrow" tone="faint" style={styles.stageLabel}>
+                  {stageLabel}
                 </AppText>
-              ) : null}
-            </View>
-
-            {timeUp || runState === 'paused' ? (
-              <View style={styles.extendRow}>
-                <PressableScale
-                  onPress={() => addTime(5)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Add 5 minutes"
+                <AppText
+                  variant="timer"
                   style={[
-                    styles.extendButton,
-                    { backgroundColor: timeUp ? colors.ink : colors.tile },
+                    styles.timerValue,
+                    isCompact && styles.timerCompact,
                   ]}
-                  pressedStyle={styles.pressed}
-                  scaleTo={0.97}
                 >
-                  <AppText variant="button" tone={timeUp ? 'onInk' : 'strong'}>
-                    +5 min
-                  </AppText>
-                </PressableScale>
-                <PressableScale
-                  onPress={() => addTime(15)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Add 15 minutes"
-                  style={[
-                    styles.extendButton,
-                    { backgroundColor: timeUp ? colors.ink : colors.tile },
-                  ]}
-                  pressedStyle={styles.pressed}
-                  scaleTo={0.97}
-                >
-                  <AppText variant="button" tone={timeUp ? 'onInk' : 'strong'}>
-                    +15 min
-                  </AppText>
-                </PressableScale>
+                  {formatTimer(remaining)}
+                </AppText>
+                <View style={styles.statusSlot}>
+                  {sessionStatus ? (
+                    <View style={[styles.bonusChip, { backgroundColor: colors.tile }]}>
+                      <AppText variant="label" tone="muted">
+                        {sessionStatus}
+                      </AppText>
+                    </View>
+                  ) : null}
+                </View>
               </View>
-            ) : null}
+            </RingProgress>
           </View>
+
+          {timeUp || runState === 'paused' ? (
+            <View style={styles.extendRow}>
+              <PressableScale
+                onPress={() => addTime(5)}
+                accessibilityRole="button"
+                accessibilityLabel="Add 5 minutes"
+                style={[
+                  styles.extendButton,
+                  squircle(radii.pill),
+                  { backgroundColor: timeUp ? colors.ink : colors.tile },
+                ]}
+                pressedStyle={styles.pressed}
+                scaleTo={0.95}
+              >
+                <AppText variant="button" tone={timeUp ? 'onInk' : 'strong'}>
+                  +5 min
+                </AppText>
+              </PressableScale>
+              <PressableScale
+                onPress={() => addTime(15)}
+                accessibilityRole="button"
+                accessibilityLabel="Add 15 minutes"
+                style={[
+                  styles.extendButton,
+                  squircle(radii.pill),
+                  { backgroundColor: timeUp ? colors.ink : colors.tile },
+                ]}
+                pressedStyle={styles.pressed}
+                scaleTo={0.95}
+              >
+                <AppText variant="button" tone={timeUp ? 'onInk' : 'strong'}>
+                  +15 min
+                </AppText>
+              </PressableScale>
+            </View>
+          ) : null}
 
           {!timeUp && activeTarget.kind === 'quick' && nextQuickStep ? (
             <PressableScale
@@ -841,9 +978,64 @@ export default function FocusScreen() {
         </View>
 
         {timeUp ? (
-          <View style={styles.timeUpControls}>
+          <FadeUp distance={8} style={[styles.timeUpControls, { paddingHorizontal: gutter }]}>
+            {pendingRule && !ruleMet ? (
+              <Card style={{ padding: 14, gap: 6, marginBottom: 4 }}>
+                <AppText variant="eyebrow" tone="faint">
+                  RULE CHECK · UNDER {pendingRule.thresholdMinutes}M
+                </AppText>
+                <AppText variant="baseStrong">
+                  {pendingRule.elseAction === 'break'
+                    ? `Else: take a ${pendingRule.elseMinutes} min break.`
+                    : pendingRule.elseAction === 'retry'
+                      ? pendingRule.retryTarget === 'previous'
+                        ? 'Else: retry the previous step.'
+                        : 'Else: retry this step.'
+                      : `Else: add ${pendingRule.elseMinutes} min.`}
+                </AppText>
+              </Card>
+            ) : pendingRule && ruleMet ? (
+              <Card style={{ padding: 14, gap: 4, marginBottom: 4 }}>
+                <AppText variant="eyebrow" tone="faint">
+                  RULE MET · ≥ {pendingRule.thresholdMinutes}M
+                </AppText>
+                <AppText variant="baseStrong">
+                  {pendingRule.thenAction === 'finish'
+                    ? 'Ready to finish this chain.'
+                    : 'Ready for the next block.'}
+                </AppText>
+              </Card>
+            ) : null}
+
+            {pendingRule && !ruleMet && pendingRule.elseAction === 'add_time' ? (
+              <Button
+                label={`Add ${pendingRule.elseMinutes} min (Else rule)`}
+                onPress={() => addTime(pendingRule.elseMinutes)}
+              />
+            ) : null}
+
+            {pendingRule && !ruleMet && pendingRule.elseAction === 'retry' ? (
+              <Button
+                label={
+                  typeof pendingRule.retryStepIndex === 'number'
+                    ? `Retry step ${pendingRule.retryStepIndex + 1}`
+                    : pendingRule.retryTarget === 'previous'
+                      ? 'Retry previous step'
+                      : 'Retry current step'
+                }
+                onPress={handleRetryFromRule}
+              />
+            ) : null}
+
             <Button
-              label={activeTarget.kind === 'chain' ? 'Mark step done' : 'Mark task done'}
+              label={
+                activeTarget.kind === 'chain'
+                  ? pendingRule && !ruleMet
+                    ? 'Mark done anyway'
+                    : 'Mark step done'
+                  : 'Mark task done'
+              }
+              variant={pendingRule && !ruleMet && pendingRule.elseAction === 'add_time' ? 'secondary' : 'primary'}
               onPress={() => finishSession(true)}
             />
             <TextButton
@@ -852,18 +1044,58 @@ export default function FocusScreen() {
               onPress={() => finishSession(false)}
               style={styles.timeUpSecondary}
             />
-          </View>
+          </FadeUp>
         ) : (
-          <View style={styles.controls}>
-            <Button
-              label={runState === 'running' ? 'Pause' : 'Resume'}
-              onPress={togglePause}
-              style={styles.controlPrimary}
-            />
-            <View style={styles.controlLinks}>
-              <TextButton label="Done" onPress={() => finishSession(true)} />
-              <TextButton label="Stop" tone="muted" onPress={openEndConfirm} />
-            </View>
+          <View style={[styles.controlsWrap, { paddingHorizontal: gutter }]}>
+            <Card style={styles.controlDock} depth="raised">
+              <PressableScale
+                onPress={() => addTime(5)}
+                accessibilityRole="button"
+                accessibilityLabel="Add 5 minutes"
+                style={[styles.dockPill, { backgroundColor: colors.tile }]}
+                pressedStyle={styles.pressed}
+                scaleTo={0.94}
+              >
+                <AppText variant="baseStrong">+5m</AppText>
+              </PressableScale>
+
+              <PressableScale
+                onPress={togglePause}
+                accessibilityRole="button"
+                accessibilityLabel={runState === 'running' ? 'Pause session' : 'Resume session'}
+                style={[
+                  styles.playOrb,
+                  depthStyle(scheme, 'button'),
+                  { backgroundColor: colors.ink },
+                ]}
+                pressedStyle={{ backgroundColor: colors.inkHover }}
+                scaleTo={0.92}
+              >
+                <Icon
+                  name={runState === 'running' ? 'pause' : 'play'}
+                  size={28}
+                  color={colors.onInk}
+                  strokeWidth={2.2}
+                />
+              </PressableScale>
+
+              <PressableScale
+                disabled
+                accessibilityRole="button"
+                accessibilityState={{ disabled: true }}
+                accessibilityLabel="Done (available when timer finishes)"
+                style={[
+                  styles.dockPill,
+                  { backgroundColor: colors.tile, opacity: 0.28 },
+                ]}
+                scaleTo={1}
+              >
+                <Icon name="check" size={16} color={colors.muted} strokeWidth={2.4} />
+                <AppText variant="baseStrong" tone="muted">
+                  Done
+                </AppText>
+              </PressableScale>
+            </Card>
           </View>
         )}
       </>
@@ -968,17 +1200,37 @@ export default function FocusScreen() {
         >
           <View style={styles.inner}>
             <FadeUp>
-              <AppText variant="eyebrow" tone="faint">
-                {label}
-              </AppText>
-              <AppText variant="pageTitle" style={styles.reviewTitle}>
-                {title}
-              </AppText>
-              {copy ? (
-                <AppText variant="body" tone="muted" style={styles.reviewCopy}>
-                  {copy}
+              <Card style={styles.reviewHero} depth="hero" inverted>
+                <View style={styles.reviewBadge}>
+                  <AppText variant="eyebrow" tone="onInk">
+                    {label}
+                  </AppText>
+                </View>
+                <AppText variant="pageTitle" tone="onInk" style={styles.reviewTitle}>
+                  {title}
                 </AppText>
-              ) : null}
+                {copy ? (
+                  <AppText variant="body" tone="onInk" style={styles.reviewCopy}>
+                    {copy}
+                  </AppText>
+                ) : null}
+                <View style={styles.reviewMeter}>
+                  <ProgressLine progress={goal.progress} height={5} inverted />
+                </View>
+                <View style={styles.reviewFootRow}>
+                  <View style={styles.streakRow}>
+                    <Icon name="flame" size={15} color={colors.onInk} strokeWidth={2.2} />
+                    <AppText variant="baseStrong" tone="onInk">
+                      {streak} {streak === 1 ? 'day' : 'days'}
+                    </AppText>
+                  </View>
+                  <AppText variant="base" tone="onInk" style={styles.dimOnInk}>
+                    {goal.met
+                      ? 'Goal done'
+                      : `${goal.minutes}/${goal.goalMinutes} min today`}
+                  </AppText>
+                </View>
+              </Card>
 
               {outcome.celebration === 'step' && outcome.nextTitle ? (
                 <Card style={styles.reviewCard}>
@@ -991,7 +1243,7 @@ export default function FocusScreen() {
                     >
                       {outcome.chainTitle}
                     </AppText>
-                    <AppText variant="base" tone="faint">
+                    <AppText variant="baseStrong" tone="strong">
                       {outcome.chainStepsDone}/{outcome.chainStepCount}
                     </AppText>
                   </View>
@@ -999,7 +1251,7 @@ export default function FocusScreen() {
                     <SegmentedProgress
                       total={outcome.chainStepCount}
                       done={outcome.chainStepsDone}
-                      height={3}
+                      height={5}
                     />
                   </View>
                   <View style={[styles.nextCard, { borderTopColor: colors.border }]}>
@@ -1018,29 +1270,6 @@ export default function FocusScreen() {
                   </View>
                 </Card>
               ) : null}
-
-              <Card style={styles.reviewFoot}>
-                <View style={styles.reviewFootRow}>
-                  <View style={styles.streakRow}>
-                    <Icon name="flame" size={15} color={colors.strong} strokeWidth={2} />
-                    <AppText variant="baseStrong">
-                      {streak} {streak === 1 ? 'day' : 'days'}
-                    </AppText>
-                  </View>
-                  <AppText variant="base" tone={goal.met ? 'strong' : 'faint'}>
-                    {goal.met
-                      ? 'Goal done'
-                      : `${goal.minutes}/${goal.goalMinutes} min today`}
-                  </AppText>
-                </View>
-                <View style={styles.reviewMeter}>
-                  <ProgressLine
-                    progress={goal.progress}
-                    height={3}
-                    tone={goal.met ? 'strong' : 'accent'}
-                  />
-                </View>
-              </Card>
             </FadeUp>
 
             {hasNext ? (
@@ -1110,6 +1339,8 @@ export default function FocusScreen() {
                 : renderSession()}
       </FadeUp>
 
+      <TimerEdgeGlow active={nearEndActive} intensity={nearEndIntensity} />
+
       <ConfirmSheet
         visible={endOpen}
         title="Stop the timer?"
@@ -1163,58 +1394,66 @@ const styles = StyleSheet.create({
     paddingTop: 6,
     minHeight: 48,
   },
-  sessionTopText: {
-    flex: 1,
-    textAlign: 'center',
+  sessionChip: {
+    flexShrink: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
   sessionBody: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 22,
-    paddingBottom: 8,
-    gap: 20,
+    paddingBottom: 12,
+    gap: 24,
   },
   sessionTitle: {
     textAlign: 'center',
     maxWidth: 420,
   },
-  timerBlock: {
-    width: '100%',
-    maxWidth: 440,
+  dialWrap: {
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dialInner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
   },
   stageLabel: {
-    marginBottom: 6,
+    marginBottom: 4,
   },
   timerValue: {
-    fontSize: 80,
-    lineHeight: 86,
-    letterSpacing: -3.2,
+    fontSize: 58,
+    lineHeight: 66,
+    letterSpacing: -2,
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },
-  sessionProgress: {
-    width: 200,
-    marginTop: 14,
+  timerCompact: {
+    fontSize: 48,
+    lineHeight: 54,
   },
   statusSlot: {
-    minHeight: 22,
-    marginTop: 10,
+    minHeight: 28,
+    marginTop: 6,
     justifyContent: 'center',
+  },
+  bonusChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
   extendRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginTop: 12,
     width: '100%',
     maxWidth: 320,
   },
   extendButton: {
     flex: 1,
-    minHeight: 46,
-    borderRadius: 14,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1237,24 +1476,37 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 1,
   },
-  controls: {
+  controlsWrap: {
     width: '100%',
-    maxWidth: 560,
+    maxWidth: 420,
     alignSelf: 'center',
-    alignItems: 'center',
-    paddingBottom: 22,
+    paddingBottom: 24,
     paddingTop: 8,
-    paddingHorizontal: 22,
-    gap: 6,
   },
-  controlPrimary: {
-    width: '100%',
-    maxWidth: 440,
-  },
-  controlLinks: {
+  controlDock: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 18,
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 999,
+  },
+  dockPill: {
+    minWidth: 78,
+    height: 50,
+    borderRadius: 25,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+  },
+  playOrb: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   timeUpControls: {
     width: '100%',
@@ -1298,12 +1550,27 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     paddingBottom: 36,
   },
+  reviewHero: {
+    padding: 24,
+  },
+  reviewBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(128, 128, 128, 0.24)',
+    marginBottom: 12,
+  },
+  dimOnInk: {
+    opacity: 0.72,
+  },
   reviewTitle: {
-    marginTop: 6,
+    marginTop: 2,
   },
   reviewCopy: {
-    marginTop: 10,
+    marginTop: 6,
     maxWidth: 330,
+    opacity: 0.78,
   },
   reviewCard: {
     marginTop: 24,

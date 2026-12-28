@@ -1,5 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import { router, usePathname } from 'expo-router';
+import { addUserInteractionListener } from 'expo-widgets';
 import { useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 
@@ -99,9 +100,22 @@ export function AppEffects() {
 
     const subscription = Notifications.addNotificationResponseReceivedListener(handle);
 
+    const widgetSub = addUserInteractionListener((event) => {
+      if (event.source === 'StreakWidget' || event.source === 'StreakTicketWidget') {
+        if (!latest.current.onboarded) return;
+        if (path.current === '/focus') return;
+        if (hasFocusTarget(latest.current)) {
+          router.navigate('/focus');
+        } else {
+          router.navigate('/');
+        }
+      }
+    });
+
     return () => {
       active = false;
       subscription.remove();
+      widgetSub.remove();
     };
   }, [hydrated]);
 

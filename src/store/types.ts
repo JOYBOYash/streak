@@ -11,6 +11,19 @@ export type Task = {
   done: boolean;
   createdAt: number;
   completedAt: number | null;
+  scheduledDate?: number | null;
+  plannedMinutes?: number | null;
+};
+
+export type ChainBlockKind = 'task' | 'condition' | 'break';
+
+export type ChainCondition = {
+  thresholdMinutes: number;
+  thenAction: 'next' | 'finish';
+  elseAction: 'add_time' | 'break' | 'retry';
+  elseMinutes: number;
+  retryTarget?: 'current' | 'previous';
+  retryStepIndex?: number | null;
 };
 
 export type ChainTask = {
@@ -20,6 +33,8 @@ export type ChainTask = {
   completedAt: number | null;
   deadline: number | null;
   minutes: SessionLength | null;
+  kind?: ChainBlockKind;
+  condition?: ChainCondition | null;
 };
 
 export type Chain = {
@@ -39,6 +54,8 @@ export type ChainTaskInput = {
   minutes?: SessionLength | null;
   done?: boolean;
   completedAt?: number | null;
+  kind?: ChainBlockKind;
+  condition?: ChainCondition | null;
 };
 
 export type ChainInput = {
@@ -97,7 +114,28 @@ export type Settings = {
   eveningReminderMinute: number;
   lastDuration: SessionLength;
   dailyGoalMinutes: number;
+  goalDays: number[];
   checkInEnabled: boolean;
+  /** Day-start ms when user tapped "Rough day? 5m" to lower today's goal without breaking streak. */
+  badDayDate?: number | null;
+  /** Day-start ms when user dismissed the tiny-goal bump suggestion (quiet for 7 days). */
+  goalBumpDismissedAt?: number | null;
+};
+
+export type ChallengeCheckIn = {
+  dayKey: string;
+  dayNumber: number;
+  completedAt: number;
+  photoUri: string | null;
+};
+
+export type ChallengeState = {
+  active: boolean;
+  year: number;
+  resolution: string;
+  joinedAt: number;
+  dismissedPrompt: boolean;
+  checkIns: ChallengeCheckIn[];
 };
 
 export type PracticeState = {
@@ -110,4 +148,5 @@ export type PracticeState = {
   focusTaskId: string | null;
   activeSession: ActiveSession | null;
   settings: Settings;
+  challenge?: ChallengeState | null;
 };
